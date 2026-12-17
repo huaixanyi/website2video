@@ -47,6 +47,24 @@ test("light single screen, logo and stable source mapping", async () => {
   }
 });
 
+test("retain distinct unlabelled media and ignore non-modal donation banners", async () => {
+  const film = await sample(`<h1>Product workspace</h1>
+ <svg width="400" height="250"><circle cx="90" cy="90" r="70" fill="navy"/></svg>
+ <svg width="350" height="200"><rect width="250" height="150" fill="green"/></svg>
+ <aside style="position:fixed;bottom:0;width:100%;height:240px;background:red">Donate now</aside>`);
+  const crops = film.assets.filter((a) => !a.frame);
+  assert.equal(crops.length, 2);
+  assert.notEqual(crops[0].id, crops[1].id);
+  assert.ok(crops[0].rank < crops[1].rank);
+  const pixel = await sharp(
+    Buffer.from(film.slides[0].src.split(",")[1], "base64"),
+  )
+    .extract({ left: 300, top: 800, width: 1, height: 1 })
+    .raw()
+    .toBuffer();
+  assert.ok(pixel[1] > 245);
+});
+
 test("dark Chinese long page with lazy product and feature regions", async () => {
   const film = await sample(
     `<style>body{background:#13151d;color:white}</style>

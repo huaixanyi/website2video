@@ -16,6 +16,12 @@ Initial runs from form submission to preview took 64.45 s for Vue and 86.74 s fo
 
 Vue's grouped action links also appeared as a single run-on sentence in an intermediate render. Excluding linked paragraphs fixed that in the next six-frame contact sheet. The selected Vue and React runs took 58.17 and 107.06 seconds respectively, including queue time. Both played in Chrome with matching downloads. FFprobe reported 720 H.264 frames in 24 seconds at 1920×1080 plus AAC, and 1920×1080 posters. FFmpeg measured mean audio levels of -14.0 and -12.9 dB respectively. Local work so far took approximately 15 minutes including initial planning.
 
+## T02 capture checks
+
+Run `npm run test:capture` for five offline Chromium and pixel tests. I inspected light, dark, Chinese, single-screen and long-page fixtures as well as Vue, Python and React captures. A partial Python masthead and a floating donation banner prompted first-viewport alignment and selective suppression of small non-modal banners. A second test protects distinct crops without image labels. Repeated frames are no longer added just to meet a minimum shot count.
+
+Network errors initially affected Vue and React. Vue later yielded two usable frames, though sponsor graphics remain visible below the features. Chrome replay and three byte-matched downloads passed for python.org (60.68 s) and react.dev (52.47 s) after retry. Timings are per successful job. Crop classification, access detection and near-duplicate comparisons are heuristic. IDs depend on source text and DOM media order. Captures consume additional local disk space. T03 still needs to select product-relevant regions from the manifest.
+
 ## Limitations
 
 This iteration is local only by request. Remote deployment and final submission including complete session exports remain pending. Keep the server on loopback. URL checks alone do not isolate browser egress or protect against DNS rebinding. Jobs are retained on disk until manually removed. Before public use add network isolation, request limits, access controls and retention policies.

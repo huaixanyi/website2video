@@ -140,7 +140,20 @@ export function readSource(page: Page) {
     )
       candidates[0] = lead;
     if (!candidates.length && items.length) candidates.push(items[0]);
-    return { name, domain, desc, reason, candidates: candidates.slice(0, 32) };
+    const descriptionSource =
+      desc === summary
+        ? "metadata"
+        : desc === lead?.text
+          ? "paragraph"
+          : "heading";
+    return {
+      name,
+      domain,
+      desc,
+      descriptionSource,
+      reason,
+      candidates: candidates.slice(0, 32),
+    };
   });
 }
 
@@ -234,7 +247,7 @@ export function inspectViewport(page: Page) {
       }
     const media = [
       ...document.querySelectorAll("img,svg,canvas,[role=img]"),
-    ].flatMap((el) => {
+    ].flatMap((el, index) => {
       const box = rect(el);
       if (box.width < 24 || box.height < 18 || !hit(el)) return [];
       const label =
@@ -257,7 +270,7 @@ export function inspectViewport(page: Page) {
           : scrollY < 200
             ? "hero"
             : "feature";
-      return [{ kind, box, label: label.slice(0, 120), broken }];
+      return [{ kind, box, label: label.slice(0, 120), broken, index }];
     });
     return {
       x: Math.round(scrollX),

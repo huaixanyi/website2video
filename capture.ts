@@ -142,6 +142,7 @@ export async function collect(page: Page, url: string, dir?: string) {
       box: Box,
       label: string,
       frame: boolean,
+      mediaIndex?: number,
     ) {
       const stats = await analyze(image);
       if (
@@ -153,7 +154,7 @@ export async function collect(page: Page, url: string, dir?: string) {
       }
       const text = candidate.text;
       const id = createHash("sha256")
-        .update(JSON.stringify([url, kind, frame, text, label]))
+        .update(JSON.stringify([url, kind, frame, text, label, mediaIndex]))
         .digest("hex")
         .slice(0, 20);
       if (assets.some((a) => a.id === id)) return;
@@ -207,7 +208,7 @@ export async function collect(page: Page, url: string, dir?: string) {
         })
         .jpeg({ quality: 93 })
         .toBuffer();
-      await save(crop, m.kind, pageBox(m.box), m.label, false);
+      await save(crop, m.kind, pageBox(m.box), m.label, false, m.index);
     }
   }
   if (!slides.length || !palette)
@@ -247,6 +248,7 @@ export async function collect(page: Page, url: string, dir?: string) {
     domain: info.domain,
     name: info.name,
     desc: info.desc,
+    descriptionSource: info.descriptionSource,
     shots,
     assets,
     rejected,
