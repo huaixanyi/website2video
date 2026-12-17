@@ -22,6 +22,23 @@ Run `npm run test:capture` for five offline Chromium and pixel tests. I inspecte
 
 Network errors initially affected Vue and React. Vue later yielded two usable frames, though sponsor graphics remain visible below the features. Chrome replay and three byte-matched downloads passed for python.org (60.68 s) and react.dev (52.47 s) after retry. Timings are per successful job. Crop classification, access detection and near-duplicate comparisons are heuristic. IDs depend on source text and DOM media order. Captures consume additional local disk space. T03 still needs to select product-relevant regions from the manifest.
 
+## T03 story checks
+
+The worker now saves a validated storyboard before encoding. The director works without model calls. It allocates whole beats according to text length and drops lower-ranked shots if complete quotes would exceed the reading budget. The poster comes from the midpoint of the first product shot. All six director tests and five capture tests passed. A Chinese shop fixture exercises product-first framing and a source-backed purchase action. Live commerce pages had inconsistent coverage, including a maintenance page and a region overlay.
+
+Chrome submission through preview took 40.26 s for React and 37.56 s for National Geographic on the selected successful runs. React initially timed out or disconnected. Both passed playback and three download comparisons. FFprobe found 720 frames of 1080p H.264 and 24 s of AAC in each, with 1080p PNGs. I inspected contact sheets and measured mean audio levels of -12.9 and -14.0 dB respectively.
+
+| Shot | React, developer tool, 120 BPM | National Geographic, editorial, 96 BPM |
+|---|---|---|
+| 1 | Establish the library name in its light palette. | Introduce the publication against its dark background. |
+| 2 | Show the homepage definition to explain which interfaces it supports. | Match the lead shark photograph with the tagging story. Sorting links by visible area replaced an unrelated sidebar headline. |
+| 3 | Widen the component example to show how interfaces are assembled. | Highlight the longevity article in type because the card images did not load. |
+| 4 | Pair markup and code with the rendered example. | Use the hammerhead headline as a short second reading choice. Skip a repeated shark title. |
+| 5 | Show the interaction example as the outcome of the preceding steps. | Close on the domain because there was no suitable action. |
+| 6 | Close on the domain for the same reason. | End after five shots. |
+
+The language rule primarily distinguishes Chinese and English. Headline ranking by visible area cannot guarantee image relevance. The editorial fallback avoids enlarging later empty cards, but missing thumbnails may still be visible within a full-page shot. Fine-grained visual direction remains T05 work.
+
 ## Limitations
 
 This iteration is local only by request. Remote deployment and final submission including complete session exports remain pending. Keep the server on loopback. URL checks alone do not isolate browser egress or protect against DNS rebinding. Jobs are retained on disk until manually removed. Before public use add network isolation, request limits, access controls and retention policies.
