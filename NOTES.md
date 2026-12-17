@@ -47,8 +47,22 @@ I compared the same saved React and National Geographic frames through the rule 
 
 A separate React run in on mode selected the validated model plan, took 3.317 s for planning and 41.485 s from browser submission to results. Playback and all three file comparisons passed. Six offline vision tests cover selection, disabled and missing credentials, malformed evidence, timeouts, retry behavior and budget fallback.
 
+## T05 motion, music and delivery
+
+The camera now follows a captured region when available. A sparse Chinese fixture exposed a blank crop, so the renderer checks the crop before zooming. Long domains stay on one line when possible. Text is measured with the selected font and segmented by words and graphemes. The fallback ellipsis only affects the rendered line. The first title is fully visible at frame zero. Overlapping crossfades became short wipes centered on the beat. Cover ranking excludes captures flagged for broken images and favors a product region or hero. The camera holds around the midpoint. If all visuals are flagged, the cover uses a stable brand frame.
+
+An initial output was full-range yuvj420p. The encoder now explicitly converts to limited-range BT.709 yuv420p. Before a job becomes ready, the worker checks UTF-8 text against planned copy, decodes the PNG, probes the streams, decodes every video frame and checks audio levels and fade. It rejects missing files and uniform frames.
+
+| Sample | BPM | First strong beat after pickup | Max cut error in frames | Mean / peak / final 100 ms RMS in dBFS |
+|---|---:|---:|---:|---|
+| National Geographic, saved capture | 96 | 2.500 s | 0.50 | -22.1 / -3.9 / -57.9 |
+| React, live generation in 36.53 s | 120 | 2.000 s | 0 | -20.4 / -3.6 / -84.4 |
+| Chinese dark fixture, synthetic dashboard | 128 | 1.875 s | 0.25 | -20.5 / -3.8 / -47.8 |
+
+I inspected the opening, each cut at offsets -4, -1, 0, +4 and +23, the selected poster and frame 719. Text is partially masked during the intended reveals. There were no uniform frames or unintended overlaps in settled shots. Each video decoded to 720 frames. Chrome reached 24 seconds and registered audio in all 24 one-second windows. It reported 2 to 3 dropped frames for React, including 2 in a separate run, and none on the other two samples. Audio was downmixed to 16 kHz mono for measurements. Each half-second window correlated at least 0.988 with the source after applying the planned fade. No measured clipping or silent interval was found. The audio tool omitted the listening output, so subjective listening remains unconfirmed.
+
 ## Limitations
 
 This iteration is local only by request. Remote deployment and final submission including complete session exports remain pending. Keep the server on loopback. URL checks alone do not isolate browser egress or protect against DNS rebinding. Jobs are retained on disk until manually removed. Before public use add network isolation, request limits, access controls and retention policies.
 
-The editorial logic uses page text and geometry without a model. Sparse pages can repeat screenshots, dynamic content can change between captures, and cookie walls, login requirements or slow sites can prevent useful results. The music grid assumes the downbeat starts at zero.
+The default editorial logic uses page text and geometry without a model. Sparse pages may have very little visual variety, dynamic content can change between captures, and cookie walls, login requirements or slow sites can prevent useful results. The music grid is specific to the three supplied recordings.
