@@ -98,6 +98,7 @@ export async function capture(url: string) {
       const lead = items.find(
         (e) =>
           e.tagName === "P" &&
+          !e.querySelector("a,button") &&
           e.innerText.length > 36 &&
           e.innerText.length < 190,
       )?.innerText;
@@ -147,6 +148,7 @@ export async function capture(url: string) {
       const detail = items.find(
         (e) =>
           e.tagName === "P" &&
+          !e.querySelector("a,button") &&
           e.innerText !== lead &&
           e.innerText.length > 30 &&
           e.innerText.length < 122,
