@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
-import { spawn, execFileSync } from "node:child_process";
+import { validateDelivery } from "./delivery";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import type { Film } from "./director";
@@ -60,10 +61,16 @@ export async function encode(
         "veryfast",
         "-crf",
         "18",
+        "-vf",
+        "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+        "-color_range",
+        "tv",
+        "-colorspace",
+        "bt709",
         "-pix_fmt",
         "yuv420p",
         "-af",
-        "afade=t=out:st=22.8:d=1.2",
+        "volume=-2dB,afade=t=out:st=22.8:d=1.2",
         "-c:a",
         "aac",
         "-b:a",
@@ -91,21 +98,8 @@ export async function encode(
     } finally {
       child.kill();
     }
-    const { streams, format } = JSON.parse(
-      execFileSync(
-        "ffprobe",
-        ["-v", "error", "-show_streams", "-show_format", "-of", "json", path],
-        { encoding: "utf8" },
-      ),
-    );
-    if (
-      streams[0].width !== 1920 ||
-      streams[0].height !== 1080 ||
-      streams[0].codec_name !== "h264" ||
-      streams[1]?.codec_type !== "audio" ||
-      Math.abs(+format.duration - 24) > 0.1
-    )
-      throw Error("Video validation failed");
+    const report = await validateDelivery(dir, f.caption);
+    writeFileSync(dir + "/validation.json", JSON.stringify(report, null, 2));
   } finally {
     await browser.close();
   }

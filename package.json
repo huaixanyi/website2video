@@ -9,7 +9,10 @@
     "start": "tsx server.ts",
     "test:capture": "node --import tsx --test capture.test.ts",
     "test:director": "node --import tsx --test director.test.ts",
-    "test:vision": "node --import tsx --test vision.test.ts"
+    "test:vision": "node --import tsx --test vision.test.ts",
+    "test:film": "node --import tsx --test film.test.ts",
+    "test:playback": "node playback-check.mjs",
+    "review": "tsx render-check.ts"
   },
   "repository": {
     "type": "git",

@@ -1,4 +1,5 @@
 import type { Manifest } from "./capture";
+import { grid } from "./music";
 
 type Asset = Manifest["assets"][number];
 type Category = "tool" | "shop" | "editorial" | "general";
@@ -14,6 +15,7 @@ type Shot = {
   text: string;
   evidence: Evidence;
   crop: { x: number; y: number; width: number; height: number };
+  focus?: { x: number; y: number; width: number; height: number };
   motion: "push" | "pull" | "still";
   transition: "fade" | "slide";
   reason: string;
@@ -204,9 +206,16 @@ export function validate(m: Manifest, b: Storyboard) {
     cursor !== b.totalFrames ||
     !b.scenes.some(
       (s) =>
-        s.start <= b.posterFrame &&
-        s.end > b.posterFrame &&
-        ["split", "wide"].includes(s.layout),
+        Number.isInteger(b.posterFrame) &&
+        b.posterFrame >= s.start + 0.45 * (s.end - s.start) &&
+        b.posterFrame <= s.start + 0.6 * (s.end - s.start) &&
+        (s.layout === "brand" ||
+          !m.rejected.some(
+            (r) =>
+              r.reason === "broken" &&
+              r.y === m.assets.find((a) => a.id === s.assetId)?.box.y,
+          )) &&
+        ["split", "wide", "brand"].includes(s.layout),
     )
   )
     throw Error("Invalid timeline or poster");
@@ -385,9 +394,7 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
           : category === "tool"
             ? "upbeat-120bpm"
             : "chill-96bpm";
-  const beat =
-    (30 * 60) /
-    (track === "chill-96bpm" ? 96 : track === "driving-128bpm" ? 128 : 120);
+  const { beat, frame } = grid(track);
   const scenes: Shot[] = [];
   function add(a: Asset, e: Evidence, layout: Layout, reason: string) {
     const { width, height } = a.box;
@@ -399,7 +406,37 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
         Math.min(height - crop.height, Math.round(a.anchor.y - a.box.y - 90)),
       );
     }
+    const region = m.assets
+      .filter(
+        (r) =>
+          !r.frame &&
+          r.kind !== "logo" &&
+          r.text === a.text &&
+          r.box.width >= 260 &&
+          r.box.height >= 140 &&
+          r.box.y >= a.box.y &&
+          r.box.y + r.box.height <= a.box.y + height,
+      )
+      .sort(
+        (l, r) =>
+          Number(r.kind === "product") - Number(l.kind === "product") ||
+          l.rank - r.rank,
+      )[0];
+    const focus = region
+      ? { ...region.box, x: region.box.x - a.box.x, y: region.box.y - a.box.y }
+      : undefined;
+    if (layout === "wide") {
+      const center = focus
+        ? focus.y + focus.height / 2
+        : category === "tool"
+          ? height * 0.63
+          : height * 0.5;
+      crop.y = Math.round(
+        Math.max(0, Math.min(height - crop.height, center - crop.height / 2)),
+      );
+    }
     scenes.push({
+      focus,
       start: 0,
       end: 0,
       layout,
@@ -509,8 +546,28 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
       reserved += minimum[i - 1];
     }
     const point = reserved + Math.round((spare * weight) / total);
-    s.end = cursor = i === scenes.length - 1 ? 720 : Math.round(point * beat);
+    s.end = cursor = i === scenes.length - 1 ? 720 : frame(point);
   });
+  const eligible = body.filter(
+    (s) => s.layout !== "headline" && s.end - s.start >= 30,
+  );
+  const score = (s: Shot) => {
+    const a = m.assets.find((a) => a.id === s.assetId)!;
+    const broken = m.rejected.some(
+      (r) => r.y === a.box.y && r.reason === "broken",
+    );
+    return (
+      (broken ? -100 : 0) +
+      (s.focus ? 6 : 0) +
+      (a.kind === "hero" ? 4 : 0) +
+      (s.text.length <= 55 ? 2 : 0) +
+      (s.layout === "split" ? 1 : 0)
+    );
+  };
+  const poster =
+    eligible
+      .filter((s) => score(s) >= 0)
+      .sort((a, b) => score(b) - score(a))[0] ?? scenes[0];
   const result: Storyboard = {
     name,
     domain: m.domain,
@@ -524,7 +581,7 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
     track,
     fps: 30,
     totalFrames: 720,
-    posterFrame: Math.floor((scenes[1].start + scenes[1].end) / 2),
+    posterFrame: Math.floor((poster.start + poster.end) / 2),
     scenes,
   };
   validate(m, result);

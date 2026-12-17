@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 import { direct, validate } from "./director";
 import type { Manifest } from "./capture";
 
+test("poster avoids failed assets, transition frames and incomplete motion", () => {
+  const m = example(
+    "A tool for planning.",
+    ["Plan together", "Share progress"],
+    "",
+  );
+  m.rejected.push({ y: 0, reason: "broken" });
+  const b = direct(m);
+  assert.ok(
+    b.posterFrame > b.scenes[2].start && b.posterFrame < b.scenes[2].end,
+  );
+  assert.throws(() => validate(m, { ...b, posterFrame: b.scenes[2].start }));
+  m.rejected.push({ y: 900, reason: "broken" });
+  assert.ok(direct(m).posterFrame < b.scenes[0].end);
+});
+
 test("dense stories keep whole headlines within their reading budget", () => {
   const titles = ["A", "B", "C", "D"].map(
     (letter) =>
