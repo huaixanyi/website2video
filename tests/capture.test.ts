@@ -1,9 +1,9 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
-import { collect, CaptureError } from "./capture";
-import { direct } from "./director";
-import { analyze, duplicate, contrast } from "./quality";
+import { collect, CaptureError } from "../packages/analyzer/capture";
+import { direct } from "../packages/director/director";
+import { analyze, duplicate, contrast } from "../packages/analyzer/quality";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 test("real tab and carousel changes reach the storyboard once, ignoring no-ops and wraparound", async () => {

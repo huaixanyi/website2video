@@ -1,4 +1,6 @@
-import type { Film } from "./director";
+import { picture } from "./camera";
+import { createTransition } from "./transitions";
+import type { Film } from "../shared/types";
 import { fitText } from "./typography";
 type Shot = Film["scenes"][number];
 const sans = 'Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
@@ -107,65 +109,6 @@ export async function prepare(f: Film) {
     });
     c.restore();
   }
-  function picture(s: Shot, p: number, enter: number) {
-    const im = images.get(s.assetId)!;
-    const wide = s.layout === "wide",
-      w =
-        s.layout === "detail"
-          ? Math.min(
-              1420,
-              ((s.panelTitle ? 680 : 800) * s.crop.width) / s.crop.height,
-            )
-          : wide
-            ? 1550
-            : 1040;
-    const a = s.crop,
-      h = (w * a.height) / a.width;
-    const x = wide || s.layout === "detail" ? 960 : 1300,
-      y = s.panelTitle ? 645 : s.layout === "detail" ? 585 : wide ? 695 : 553;
-    const target = s.focus;
-    const strength = target
-      ? Math.max(
-          1.04,
-          Math.min(
-            1.85,
-            0.92 * Math.min(a.width / target.width, a.height / target.height),
-          ),
-        )
-      : s.layout === "detail"
-        ? 1
-        : wide
-          ? 1.11
-          : 1.055;
-    const q = s.motion === "pull" ? 1 - p : p;
-    const zoom = 1 + (strength - 1) * q;
-    const sw = a.width / zoom,
-      sh = a.height / zoom;
-    const fx = target ? target.x + target.width / 2 : a.x + a.width * 0.5;
-    const fy = target
-      ? target.y + target.height / 2
-      : a.y + a.height * (wide ? 0.65 : 0.48);
-    const sx = Math.max(a.x, Math.min(a.x + a.width - sw, fx - sw / 2));
-    const sy = Math.max(a.y, Math.min(a.y + a.height - sh, fy - sh / 2));
-    c.save();
-    c.translate(
-      x + (s.transition === "slide" ? 64 * (1 - enter) : 0),
-      y + 28 * (1 - enter),
-    );
-    c.scale(0.97 + 0.03 * enter, 0.97 + 0.03 * enter);
-    if (s.layout === "detail") c.scale(0.88 + 0.12 * q, 0.88 + 0.12 * q);
-    c.shadowColor = "#0004";
-    c.shadowBlur = 54;
-    c.shadowOffsetY = 18;
-    c.fillStyle = bg;
-    c.beginPath();
-    c.roundRect(-w / 2, -h / 2, w, h, 26);
-    c.fill();
-    c.clip();
-    c.shadowColor = "transparent";
-    c.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
-    c.restore();
-  }
   function paint(s: Shot, frame: number) {
     const local = frame - s.start,
       duration = s.end - s.start;
@@ -238,7 +181,7 @@ export async function prepare(f: Film) {
       if (s.layout === "detail") {
         if (s.panelTitle)
           text(s.text, 110, 139, 1700, 138, 86, 38, reveal, "center");
-        picture(s, p, enter);
+        picture(c, images, bg, s, p, enter);
       } else if (s.layout === "kinetic") {
         c.save();
         c.translate(960, 540);
@@ -253,43 +196,16 @@ export async function prepare(f: Film) {
         c.fillStyle = ink;
         c.fillRect(112, 934, 1696 * enter, 3);
       } else {
-        picture(s, p, enter);
+        picture(c, images, bg, s, p, enter);
         if (s.layout === "wide")
           text(s.text, 110, 142, 1700, 202, 79, 38, reveal, "center");
         else text(s.text, 92, 175, 620, 756, 98, 42, reveal);
       }
     }
   }
-  const hold = document.createElement("canvas");
-  hold.width = 1920;
-  hold.height = 1080;
-  const prev = hold.getContext("2d")!;
-  let held = -1;
+  const draw = createTransition(c, f, accent, paint);
   return (frame: number, png = false) => {
-    const i = f.scenes.findIndex((s) => frame >= s.start && frame < s.end);
-    if (i < 0) throw Error("Frame outside timeline");
-    const s = f.scenes[i],
-      local = frame - s.start;
-    const next = f.scenes[i + 1];
-    const cut = next && frame >= s.end - 3 ? i + 1 : i > 0 && local < 4 ? i : 0;
-    if (cut) {
-      const incoming = f.scenes[cut];
-      if (held !== cut) {
-        paint(f.scenes[cut - 1], incoming.start - 1);
-        prev.drawImage(canvas, 0, 0);
-        held = cut;
-      }
-      paint(incoming, Math.max(incoming.start, frame));
-      const edge = Math.round(1920 * smooth((frame - incoming.start + 4) / 8));
-      c.save();
-      c.beginPath();
-      c.rect(edge, 0, 1920 - edge, 1080);
-      c.clip();
-      c.drawImage(hold, 0, 0);
-      c.restore();
-      c.fillStyle = accent;
-      c.fillRect(edge - 4, 0, 8, 1080);
-    } else paint(s, frame);
+    draw(frame);
     c.fillStyle = accent;
     c.fillRect(0, 1072, (1920 * (frame + 1)) / f.totalFrames, 8);
     return canvas

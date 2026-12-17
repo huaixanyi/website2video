@@ -1,9 +1,9 @@
 // Re-render a local manifest without network access or billable model calls.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { direct } from "./director";
-import { encode } from "./encode";
-import type { Manifest } from "./capture";
-import { grid } from "./music";
+import { direct } from "../packages/director/director";
+import { encode } from "../packages/encoder/encode";
+import type { Manifest } from "../packages/analyzer/capture";
+import { grid } from "../packages/director/music";
 import assert from "node:assert/strict";
 
 process.env.ORIGIN ??= "http://127.0.0.1:4173";

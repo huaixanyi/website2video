@@ -39,16 +39,18 @@ flowchart LR
 
 | 模块 | 入口 | 职责与边界 |
 |---|---|---|
-| Web | [main.tsx](main.tsx)、[style.css](style.css) | React、Vite、Tailwind、Motion。提交 URL，按地址栏 hash 恢复任务，轮询状态，播放与下载 |
-| API 与队列 | [server.ts](server.ts) | Fastify 只监听本机，SQLite 保存状态，当前串行调度，每个子进程超时 540 秒 |
-| 任务执行 | [worker.ts](worker.ts) | 串联采集和编码，向父进程发送帧进度 |
-| 网站采集 | [capture.ts](capture.ts) | 校验 URL，提取可见标题、正文、链接、按钮和截图，计算色彩与明暗 |
-| 产品理解与分镜 | [director.ts](director.ts) | 按网页证据选择文案、素材、布局和音乐，验证镜头时间轴 |
-| 场景与时间轴 | [film.ts](film.ts) | 根据帧号计算镜头、文字排版、缓动与节拍，绘制 Canvas |
-| 输出 | [encode.ts](encode.ts) | 在本地渲染页加载素材，通过管道将 JPEG 帧送入 FFmpeg，输出 MP4、PNG、TXT，校验音视频流 |
-| 回归 | [smoke.mjs](smoke.mjs) | Chrome 提交任务、等待结果、点击下载、比对文件并实际播放 |
+| Web | [main.tsx](apps/web/main.tsx)、[App.tsx](apps/web/App.tsx)、[components/Caption.tsx](apps/web/components/Caption.tsx)、[style.css](apps/web/style.css) | React、Vite、Tailwind、Motion。提交 URL，按地址栏 hash 恢复任务，轮询状态，播放与下载 |
+| API 与队列 | [server.ts](apps/api/server.ts)、[routes.ts](apps/api/routes.ts)、[database.ts](apps/api/database.ts)、[queue.ts](apps/api/queue.ts) | Fastify 只监听本机，SQLite 保存状态，当前串行调度，每个子进程超时 540 秒 |
+| 任务执行 | [worker.ts](apps/worker/worker.ts)、[pipeline.ts](apps/worker/pipeline.ts) | 串联采集和编码，向父进程发送帧进度 |
+| 网站采集 | [capture.ts](packages/analyzer/capture.ts)、[interactions.ts](packages/analyzer/interactions.ts) | 校验 URL，提取可见标题、正文、链接、按钮和截图，计算色彩与明暗 |
+| 产品理解与分镜 | [director.ts](packages/director/director.ts)、[timeline.ts](packages/director/timeline.ts)、[music.ts](packages/director/music.ts) | 按网页证据选择文案、素材、布局和音乐，验证镜头时间轴 |
+| 场景与时间轴 | [film.ts](packages/renderer/film.ts)、[camera.ts](packages/renderer/camera.ts)、[transitions.ts](packages/renderer/transitions.ts)、[typography.ts](packages/renderer/typography.ts) | 根据帧号计算镜头、文字排版、缓动与节拍，绘制 Canvas |
+| 输出 | [encode.ts](packages/encoder/encode.ts)、[delivery.ts](packages/encoder/delivery.ts) | 在本地渲染页加载素材，通过管道将 JPEG 帧送入 FFmpeg，输出 MP4、PNG、TXT，校验音视频流 |
+| 文案与视觉分析 | [caption.ts](packages/intelligence/caption.ts)、[vision.ts](packages/intelligence/vision.ts) | 拼接社交文案，按配置调用视觉模型 |
+| 公共定义 | [types.ts](packages/shared/types.ts)、[constants.ts](packages/shared/constants.ts) | 共享分镜、渲染类型及下载文件名 |
+| 回归 | [smoke.mjs](scripts/smoke.mjs) | Chrome 提交任务、等待结果、点击下载、比对文件并实际播放 |
 
-当前实现使用一个 TypeScript 工程。[vision.ts](vision.ts) 可在采集和分镜之间分析公开网页，默认走无密钥路径。远程存储尚未接入。
+当前实现使用一个 TypeScript 工程。[vision.ts](packages/intelligence/vision.ts) 可在采集和分镜之间分析公开网页，默认走无密钥路径。远程存储尚未接入。
 
 ### API 与状态
 
@@ -81,7 +83,7 @@ rtk proxy npm.cmd start
 ```powershell
 rtk proxy npm.cmd test -- https://vuejs.org
 rtk proxy npm.cmd test -- https://react.dev
-rtk proxy node smoke.mjs "#<任务ID>"
+rtk proxy node scripts/smoke.mjs "#<任务ID>"
 ```
 
 ## 4. 任务清单与依赖
@@ -106,7 +108,7 @@ rtk proxy node smoke.mjs "#<任务ID>"
 
 验收时检查深色、浅色、中文、长页和单屏页面的截图及原文对应关系。可用图片不足时简化分镜，禁止编造产品功能。
 
-离线回归运行 `rtk proxy npm.cmd run test:capture`，需要本机 Playwright Chromium。页面检查见 [page-source.ts](page-source.ts)，像素分析见 [quality.ts](quality.ts)。任务内部素材在 `out/<id>/capture/manifest.json` 和同目录 JPEG 中，不对外提供下载。shots 通过 id 对应 assets。box 和 anchor 分别表示截图与原文在页面上的 CSS 像素坐标。rank 从 1 开始，按同类面积降序。frame 为真表示完整视口，局部裁图供后续分镜挑选。
+离线回归运行 `rtk proxy npm.cmd run test:capture`，需要本机 Playwright Chromium。页面检查见 [page-source.ts](packages/analyzer/page-source.ts)，像素分析见 [quality.ts](packages/analyzer/quality.ts)。任务内部素材在 `out/<id>/capture/manifest.json` 和同目录 JPEG 中，不对外提供下载。shots 通过 id 对应 assets。box 和 anchor 分别表示截图与原文在页面上的 CSS 像素坐标。rank 从 1 开始，按同类面积降序。frame 为真表示完整视口，局部裁图供后续分镜挑选。
 
 ### T03 · 产品理解与分镜 · P1 · 依赖 T02 · 已完成
 

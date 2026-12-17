@@ -2,17 +2,16 @@
   "name": "website2video",
   "version": "1.0.0",
   "description": "You built a product. Now it needs a launch video.",
-  "main": "index.js",
   "scripts": {
-    "test": "node smoke.mjs",
+    "test": "node scripts/smoke.mjs",
     "build": "tsc --noEmit && vite build",
-    "start": "tsx server.ts",
-    "test:capture": "node --import tsx --test capture.test.ts",
-    "test:director": "node --import tsx --test director.test.ts",
-    "test:vision": "node --import tsx --test vision.test.ts",
-    "test:film": "node --import tsx --test film.test.ts",
-    "test:playback": "node playback-check.mjs",
-    "review": "tsx render-check.ts"
+    "start": "tsx apps/api/server.ts",
+    "test:capture": "node --import tsx --test tests/capture.test.ts",
+    "test:director": "node --import tsx --test tests/director.test.ts",
+    "test:vision": "node --import tsx --test tests/vision.test.ts",
+    "test:film": "node --import tsx --test tests/film.test.ts",
+    "test:playback": "node scripts/playback-check.mjs",
+    "review": "tsx scripts/render-check.ts"
   },
   "repository": {
     "type": "git",

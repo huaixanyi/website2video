@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
-import { analyze } from "./quality";
+import { analyze } from "../analyzer/quality";
 
 export function checkAudio(path: string) {
   const bytes = execFileSync(

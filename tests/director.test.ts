@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { direct, validate } from "./director";
-import { grid } from "./music";
-import type { Manifest } from "./capture";
+import { direct, validate } from "../packages/director/director";
+import { grid } from "../packages/director/music";
+import type { Manifest } from "../packages/analyzer/capture";
 
 test("prefer product actions to platform download headings", () => {
   const m = example(

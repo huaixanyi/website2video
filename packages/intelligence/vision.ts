@@ -6,8 +6,9 @@ import {
 } from "node:fs";
 import { parseEnv } from "node:util";
 import sharp from "sharp";
-import type { Manifest } from "./capture";
-import { direct, excerpts, type Direction, type Storyboard } from "./director";
+import type { Manifest } from "../analyzer/capture";
+import { direct, excerpts, type Direction } from "../director/director";
+import type { Storyboard } from "../shared/types";
 
 type Input = Manifest & { slides: { id: string; src: string }[] };
 type Config = Record<string, string | undefined>;

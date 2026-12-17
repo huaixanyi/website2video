@@ -84,3 +84,9 @@ Node.js previously received one 19-second body shot. Six beat-aligned body shots
 After static captures, Playwright tries up to six controls and keeps up to three distinct changed regions. ARIA tabs require a selected tab and a visible linked panel. Carousel next buttons use recognized carousel containers. A local fixture covers wraparound and unchanged panels. Unsupported controls fall back to static captures.
 
 Node.js run 50b54d61-cdbc-49fe-881e-540c4e6d02ac displayed three different code panels from 9 to 18 seconds, confirmed on the encoded contact sheet. The longest near-static interval measured 79 frames. Delivery rejects more than 120 near-static frames using a downsampled grayscale comparison excluding the header and progress strip. A five-second cloned-frame sample was rejected. This heuristic may miss color-only changes or count unrelated motion. All 27 tests passed.
+
+## Single-package layout
+
+Run the existing npm commands from the repository root. apps/ holds the Web, API and Worker entry points. packages/ separates capture, intelligence, direction, rendering, encoding and shared contracts. Tests live in tests/ and local verification tools in scripts/. The SQLite path, port and output paths are unchanged.
+
+The build and 27 tests passed. An initial render stalled during concurrent checks and Windows reported a memory allocation failure. Restarting recovered the interrupted job. A fresh serial Chrome run for https://nodejs.org/en (f4ad1553-1d50-4fb3-8b9d-0d17d45ed97b) reached preview in 40.952 seconds. Playback, caption, clipboard and three downloads passed. An older job also passed the browser checks.

@@ -3,8 +3,8 @@ import { validateDelivery } from "./delivery";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import type { Film } from "./director";
-import type { prepare } from "./film";
+import type { Film } from "../shared/types";
+import type { prepare } from "../renderer/film";
 declare global {
   interface Window {
     prepare: typeof prepare;

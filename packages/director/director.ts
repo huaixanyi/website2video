@@ -1,49 +1,17 @@
-import type { Manifest } from "./capture";
+import type { Manifest } from "../analyzer/capture";
 import { grid } from "./music";
 
 type Asset = Manifest["assets"][number];
-type Category = "tool" | "shop" | "editorial" | "general";
-type Layout =
-  "brand" | "split" | "wide" | "close" | "headline" | "detail" | "kinetic";
-type Source =
-  "name" | "domain" | "desc" | "text" | "paragraph" | "action" | "headline";
-type Evidence = { assetId: string; source: Source; quote: string };
-type Shot = {
-  start: number;
-  end: number;
-  layout: Layout;
-  assetId: string;
-  text: string;
-  evidence: Evidence;
-  crop: { x: number; y: number; width: number; height: number };
-  focus?: { x: number; y: number; width: number; height: number };
-  panelTitle?: boolean;
-  motion: "push" | "pull" | "still";
-  transition: "fade" | "slide";
-  reason: string;
-};
-export type Storyboard = {
-  name: string;
-  domain: string;
-  category: Category;
-  audience: string;
-  value: string;
-  valueEvidence: Evidence;
-  language: "zh" | "en";
-  track: "upbeat-120bpm" | "driving-128bpm" | "chill-96bpm";
-  caption: string;
-  copy: Evidence[];
-  fps: 30;
-  totalFrames: 720;
-  posterFrame: number;
-  scenes: Shot[];
-};
-export type Film = Storyboard & {
-  dark: boolean;
-  color: number[];
-  slides: { id: string; src: string }[];
-};
-
+import type {
+  Category,
+  Layout,
+  Source,
+  Evidence,
+  Shot,
+  Storyboard,
+} from "../shared/types";
+import { schedule } from "./timeline";
+import { captionFor } from "../intelligence/caption";
 const zh = /\p{Script=Han}/u;
 const generic =
   /^(?:home|welcome|menu|overview|news|latest news|more|features|pricing|contact us|windows|macos|linux|android|ios|首页|欢迎|更多|新闻|功能|价格)$/i;
@@ -231,19 +199,6 @@ export function validate(m: Manifest, b: Storyboard) {
     b.caption !== captionFor(b.copy, m)
   )
     throw Error("Unsubstantiated caption");
-}
-function captionFor(copy: Evidence[], m: Manifest) {
-  return (
-    copy
-      .map((e) =>
-        /[.!?。！？]$/.test(e.quote)
-          ? e.quote
-          : e.quote + (zh.test(e.quote) ? "。" : "."),
-      )
-      .join(" ") +
-    "\n\n" +
-    (m.url || "https://" + m.domain + "/")
-  );
 }
 export type Direction = {
   category: Category;
@@ -666,19 +621,7 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
       reason: "Frame a visible page region",
     });
   }
-  const counts = body.map(minBeats);
-  const duration = endBeat - 4;
-  while (counts.reduce((a, b) => a + b, 0) < duration) {
-    const shortest = counts.indexOf(Math.min(...counts));
-    counts[shortest]++;
-  }
-  scenes.splice(1, scenes.length - 2, ...body);
-  let point = 4;
-  scenes.forEach((s, i) => {
-    s.start = i ? scenes[i - 1].end : 0;
-    if (i > 0 && i <= body.length) point += counts[i - 1];
-    s.end = i === scenes.length - 1 ? 720 : frame(point);
-  });
+  schedule(scenes, body, minBeats, endBeat, frame);
   const eligible = body.filter(
     (s) => s.layout === "split" || s.layout === "wide",
   );

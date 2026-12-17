@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitText } from "./typography";
-import { grid, music } from "./music";
+import { fitText } from "../packages/renderer/typography";
+import { grid, music } from "../packages/director/music";
 import { execFileSync } from "node:child_process";
-import { validateDelivery, checkMotion } from "./delivery";
+import { validateDelivery, checkMotion } from "../packages/encoder/delivery";
 test("freeze detection ignores progress and noise, allows cumulative motion", () => {
   const stride = 96 * 54;
   const frames = Buffer.alloc(240 * stride, 90);

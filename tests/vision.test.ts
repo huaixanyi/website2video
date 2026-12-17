@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { planWithVision } from "./vision";
-import { direct } from "./director";
-import type { Manifest } from "./capture";
+import { planWithVision } from "../packages/intelligence/vision";
+import { direct } from "../packages/director/director";
+import type { Manifest } from "../packages/analyzer/capture";
 
 const src =
   "data:image/jpeg;base64," +
