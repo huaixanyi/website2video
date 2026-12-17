@@ -6,7 +6,9 @@ const browser = await chromium.launch({
   channel: process.env.CHANNEL || "chrome",
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   page.on("pageerror", console.error);
   const target = process.argv[2] || "https://vuejs.org";
   const replay = target.startsWith("#");
@@ -38,8 +40,21 @@ try {
         [1920, 1080, "png"],
       );
     }
-    if (d.suggestedFilename() === "caption.txt")
-      assert.ok(readFileSync(await d.path(), "utf8").trim());
+    if (d.suggestedFilename() === "caption.txt") {
+      const copy = readFileSync(await d.path(), "utf8");
+      assert.ok(copy.trim());
+      const panel = page.getByRole("region", { name: "Social caption" });
+      await panel.getByRole("button", { name: "Copy caption" }).click();
+      await panel.getByText("Copied", { exact: true }).waitFor();
+      assert.equal(await panel.locator("p").textContent(), copy);
+      assert.equal(
+        (await page.evaluate(() => navigator.clipboard.readText())).replaceAll(
+          "\r\n",
+          "\n",
+        ),
+        copy,
+      );
+    }
     assert.deepEqual(
       readFileSync(await d.path()),
       readFileSync(
@@ -63,7 +78,9 @@ try {
       .evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)]),
     [1920, 1080, 24],
   );
-  console.log("Playback and three downloads passed");
+  console.log(
+    "Playback, caption preview, clipboard and three downloads passed",
+  );
 } finally {
   await browser.close();
 }
