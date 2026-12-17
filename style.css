@@ -1,0 +1,5 @@
+@import "tailwindcss";
+body{background:#f4f3ee;color:#191916;font-family:Arial,sans-serif}
+small{font:12px monospace;letter-spacing:.1em}
+button,a{cursor:pointer}
+button:hover,a:hover{filter:brightness(.92)}

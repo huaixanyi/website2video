@@ -29,6 +29,8 @@ export async function capture(url:string){
  await page.waitForLoadState('domcontentloaded',{timeout:15000}).catch(()=>{})
  await page.waitForTimeout(2000)
  await page.addStyleTag({content:'[id*="cookie" i],[class*="cookie-banner" i],iframe{display:none!important}html{scroll-behavior:auto!important}'}).catch(()=>{})
+ // tsx wraps named functions in serialized Playwright callbacks.
+ await page.evaluate('window.__name = fn => fn')
  const info=await page.evaluate(()=>{
    const clean=(s:string)=>s.replace(/\s+/g,' ').trim()
    const visible=(el:HTMLElement)=>el.offsetWidth>3&&el.offsetHeight>3&&!!el.innerText.trim()&&!el.closest('nav,footer,dialog,[role=navigation]')
