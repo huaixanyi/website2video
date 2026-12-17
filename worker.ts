@@ -1,11 +1,12 @@
 import { capture, CaptureError } from "./capture";
 import { encode } from "./encode";
-import { direct, NoCopyError } from "./director";
+import { NoCopyError } from "./director";
+import { planWithVision } from "./vision";
 import { writeFile } from "node:fs/promises";
 const [url, dir] = process.argv.slice(2);
 try {
   const captureData = await capture(url, dir);
-  const plan = direct(captureData);
+  const plan = await planWithVision(captureData, dir);
   await writeFile(dir + "/storyboard.json", JSON.stringify(plan, null, 2));
   const film = {
     ...plan,

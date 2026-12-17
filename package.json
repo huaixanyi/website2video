@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "start": "tsx server.ts",
     "test:capture": "node --import tsx --test capture.test.ts",
-    "test:director": "node --import tsx --test director.test.ts"
+    "test:director": "node --import tsx --test director.test.ts",
+    "test:vision": "node --import tsx --test vision.test.ts"
   },
   "repository": {
     "type": "git",

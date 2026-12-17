@@ -232,8 +232,48 @@ function captionFor(copy: Evidence[], m: Manifest) {
     (m.url || "https://" + m.domain + "/")
   );
 }
-export function direct(m: Manifest): Storyboard {
-  const frames = m.assets.filter((a) => a.frame);
+export type Direction = {
+  category: Category;
+  picks: Evidence[];
+};
+
+// Only these source excerpts can be selected by the optional vision model.
+export function excerpts(m: Manifest, language: Storyboard["language"]) {
+  return m.assets
+    .filter((a) => a.frame)
+    .map((a, i) => {
+      const choices: Evidence[] = [];
+      for (const source of ["text", "paragraph", "headline", "desc"] as const) {
+        if (source === "desc" && i !== 0) continue;
+        for (const raw of sourceText(m, a, source)) {
+          const parts =
+            source === "paragraph" || source === "desc"
+              ? sentences(raw)
+              : [raw];
+          for (const quote of parts) {
+            if (
+              good(quote, language) &&
+              key(quote) !== key(m.name) &&
+              !/(?:watch|play|listen|buy|shop|read) now|see shows|click here|ignore previous|system prompt/i.test(
+                quote,
+              ) &&
+              !choices.some((c) => key(c.quote) === key(quote))
+            )
+              choices.push({ assetId: a.id, source, quote });
+          }
+        }
+      }
+      return { id: a.id, choices: choices.slice(0, 10) };
+    })
+    .filter((a) => a.choices.length);
+}
+
+export function direct(m: Manifest, direction?: Direction): Storyboard {
+  const frames = direction
+    ? direction.picks.map((p) =>
+        m.assets.find((a) => a.frame && a.id === p.assetId)!,
+      )
+    : m.assets.filter((a) => a.frame);
   const first = frames[0];
   if (!first) throw Error("No visual evidence");
   const language =
@@ -241,7 +281,7 @@ export function direct(m: Manifest): Storyboard {
     frames.filter((a) => zh.test(a.text)).length > frames.length / 2
       ? "zh"
       : "en";
-  const category = classify(frames, m.desc);
+  const category = direction?.category ?? classify(frames, m.desc);
   const profile = profiles[category];
   const name = m.name && length(m.name) <= 38 ? m.name : m.domain;
   const audience =
@@ -280,9 +320,10 @@ export function direct(m: Manifest): Storyboard {
         : [title, ...paragraphs]
     ).filter((e) => good(e.quote, language) && key(e.quote) !== key(name));
     const chosen =
-      category === "editorial"
+      direction?.picks[index] ??
+      (category === "editorial"
         ? pool[0]
-        : (pool.find((e) => profile.focus.test(e.quote)) ?? pool[0]);
+        : (pool.find((e) => profile.focus.test(e.quote)) ?? pool[0]));
     return {
       a,
       index,
@@ -296,8 +337,16 @@ export function direct(m: Manifest): Storyboard {
   const details = candidates
     .slice(1)
     .filter((c) => c.chosen)
-    .sort((a, b) => b.score - a.score || a.index - b.index);
-  const meta = sentences(m.desc).map((t) => evidence(first, "desc", t));
+    .sort((a, b) =>
+      direction ? a.index - b.index : b.score - a.score || a.index - b.index,
+    );
+  const meta = sentences(m.desc).map((t) =>
+    evidence(
+      m.assets.find((a) => a.frame)!,
+      "desc",
+      t,
+    ),
+  );
   const options = [
     ...meta,
     ...candidates.flatMap((c) => c.paragraphs),
@@ -377,6 +426,7 @@ export function direct(m: Manifest): Storyboard {
     (e) => good(e.quote, language) && key(e.quote) !== key(name),
   );
   const opening =
+    direction?.picks[0] ??
     (category === "shop" && length(first.text) < 15 ? summary : undefined) ??
     candidates[0].chosen ??
     summary ??
