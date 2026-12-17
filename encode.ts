@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import type { Film } from "./capture";
+import type { Film } from "./director";
 import type { prepare } from "./film";
 declare global {
   interface Window {
@@ -26,7 +26,10 @@ export async function encode(
     writeFileSync(dir + "/caption.txt", f.caption);
     writeFileSync(
       dir + "/poster.png",
-      Buffer.from(await page.evaluate(() => window.draw(115, true)), "base64"),
+      Buffer.from(
+        await page.evaluate((frame) => window.draw(frame, true), f.posterFrame),
+        "base64",
+      ),
     );
     const path = dir + "/video.mp4";
     const child = spawn(
@@ -38,7 +41,7 @@ export async function encode(
         "-f",
         "image2pipe",
         "-framerate",
-        "30",
+        String(f.fps),
         "-vcodec",
         "mjpeg",
         "-i",
@@ -74,7 +77,7 @@ export async function encode(
     const closed = once(child, "close");
     child.stdin.on("error", () => {});
     try {
-      for (let i = 0; i < 720; i++) {
+      for (let i = 0; i < f.totalFrames; i++) {
         const bytes = Buffer.from(
           await page.evaluate((i) => window.draw(i), i),
           "base64",

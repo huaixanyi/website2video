@@ -115,7 +115,11 @@ export function readSource(page: Page) {
             login.test(title) ||
             login.test(items[0]?.text || "")
           ? "login"
-          : !items.length
+          : !items.length ||
+              (body.length < 1200 &&
+                /system maintenance|under maintenance|维护中|temporarily unavailable/i.test(
+                  body + " " + pick('name="description"'),
+                ))
             ? "empty"
             : null;
     const summary =
@@ -221,6 +225,10 @@ export function inspectViewport(page: Page) {
       return [
         {
           index,
+          paragraph:
+            el.tagName === "P" &&
+            !el.querySelector("a,button") &&
+            !el.closest("nav,footer,dialog,[role=dialog],pre,code"),
           text: el.innerText.replace(/\s+/g, " ").trim(),
           box: rect(el),
         },
@@ -274,6 +282,28 @@ export function inspectViewport(page: Page) {
     });
     return {
       x: Math.round(scrollX),
+      headlines: [...main.querySelectorAll<HTMLElement>("a[href]")]
+        .filter(
+          (el) =>
+            hit(el) &&
+            !el.closest("nav,footer,dialog,[role=dialog]") &&
+            el.getBoundingClientRect().top >= 0 &&
+            el.getBoundingClientRect().bottom <= innerHeight,
+        )
+        .sort(
+          (a, b) =>
+            rect(b).width * rect(b).height - rect(a).width * rect(a).height,
+        )
+        .map((el) => el.innerText.trim())
+        .filter((t) => !t.includes("\n") && t.length >= 14 && t.length <= 84)
+        .slice(0, 16),
+      actions: [...main.querySelectorAll<HTMLElement>("a,button")]
+        .filter(
+          (el) => hit(el) && !el.closest("nav,footer,dialog,[role=dialog]"),
+        )
+        .map((el) => el.innerText.replace(/\s+/g, " ").trim())
+        .filter((s) => s.length > 1 && s.length <= 40)
+        .slice(0, 20),
       y: Math.round(scrollY),
       width: innerWidth,
       height: innerHeight,

@@ -39,7 +39,10 @@ test("light single screen, logo and stable source mapping", async () => {
   );
   assert.equal(data.shots[0].id, film.slides[0].id);
   assert.equal(data.assets[0].text, "Plan a trip");
-  assert.equal(data.captionAssetId, data.shots[0].id);
+  assert.equal(
+    data.assets[0].paragraphs[0],
+    "Keep your family itinerary in one place.",
+  );
   assert.deepEqual((await sample(html)).shots, film.shots);
   for (const a of film.assets) {
     const meta = await sharp(dir + "/capture/" + a.file).metadata();

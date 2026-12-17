@@ -53,6 +53,9 @@ type Asset = {
   text: string;
   label: string;
   frame: boolean;
+  paragraphs: string[];
+  actions: string[];
+  headlines: string[];
 };
 
 export async function collect(page: Page, url: string, dir?: string) {
@@ -170,6 +173,25 @@ export async function collect(page: Page, url: string, dir?: string) {
         text,
         label,
         frame,
+        paragraphs: frame
+          ? view.anchors
+              .filter(
+                (a) =>
+                  a.paragraph &&
+                  a.text.length >= 8 &&
+                  a.text.length <= 300 &&
+                  Math.abs(a.box.y - anchor!.box.y) < 400,
+              )
+              .sort(
+                (a, b) =>
+                  Math.abs(a.box.y - anchor!.box.y) -
+                  Math.abs(b.box.y - anchor!.box.y),
+              )
+              .slice(0, 4)
+              .map((a) => a.text)
+          : [],
+        actions: frame ? view.actions : [],
+        headlines: frame ? view.headlines : [],
         rank: 0,
       });
       if (frame) {
@@ -226,25 +248,10 @@ export async function collect(page: Page, url: string, dir?: string) {
       .forEach((a, i) => (a.rank = i + 1));
   }
   const { color, dark } = palette;
-  const track = dark
-    ? "driving-128bpm"
-    : slides.length > 2
-      ? "upbeat-120bpm"
-      : "chill-96bpm";
-  const copy = (info.desc || slides[0].text)
-    .split(/(?<=[.!?。！？])\s+/)
-    .slice(0, 2)
-    .join(" ");
-  const caption = [
-    (copy.toLowerCase().includes(info.name.toLowerCase())
-      ? ""
-      : info.name + " — ") +
-      (copy.length > 260 ? copy.slice(0, 255) + "…" : copy),
-    url,
-  ].join("\n\n");
   const shots = slides.map(({ id, text, y }) => ({ id, text, y }));
   const manifest = {
-    version: 1,
+    version: 2,
+    url,
     domain: info.domain,
     name: info.name,
     desc: info.desc,
@@ -254,9 +261,6 @@ export async function collect(page: Page, url: string, dir?: string) {
     rejected,
     color,
     dark,
-    track,
-    caption,
-    captionAssetId: slides[0].id,
   };
   if (target)
     await writeFile(
@@ -316,4 +320,4 @@ export async function capture(url: string, dir?: string) {
     await browser.close();
   }
 }
-export type Film = Awaited<ReturnType<typeof capture>>;
+export type Manifest = Omit<Awaited<ReturnType<typeof capture>>, "slides">;
