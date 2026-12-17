@@ -20,7 +20,9 @@ function App() {
         if (disposed) return;
         setJob(j);
         if (j.state === "failed")
-          setError("Could not finish this site. Try another public page.");
+          setError(
+            j.error || "Could not finish this site. Try another public page.",
+          );
         else if (j.state !== "ready")
           setTimeout(() => !disposed && poll(), 900);
       } catch {

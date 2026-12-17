@@ -1,7 +1,12 @@
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { lookup } from "node:dns/promises";
 import ip from "ipaddr.js";
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import sharp from "sharp";
+import { analyze, duplicate } from "./quality";
+import { settle, readSource, inspectViewport } from "./page-source";
 
 export async function check(raw: string) {
   const u = new URL(raw);
@@ -23,7 +28,243 @@ export async function check(raw: string) {
   return u.href;
 }
 
-export async function capture(url: string) {
+export const reasons = {
+  login: "This page requires sign-in. Choose a public product page.",
+  restricted: "This site restricts access. Choose another public page.",
+  empty: "No usable product text or images were found on this page.",
+  covered: "A dialog or overlay is covering the page. Try another public URL.",
+  broken: "The main images failed to load. Try again or choose another page.",
+  timeout: "The website took too long to load. Try again later.",
+  network: "Could not open this website. Check the URL and try again.",
+};
+export class CaptureError extends Error {
+  constructor(readonly code: keyof typeof reasons) {
+    super(reasons[code]);
+  }
+}
+type Box = { x: number; y: number; width: number; height: number };
+type Asset = {
+  id: string;
+  kind: string;
+  rank: number;
+  file: string;
+  box: Box;
+  anchor: Box;
+  text: string;
+  label: string;
+  frame: boolean;
+};
+
+export async function collect(page: Page, url: string, dir?: string) {
+  await page.waitForSelector("body", { state: "attached", timeout: 5000 });
+  await page
+    .addStyleTag({ content: "html,body{scroll-behavior:auto!important}" })
+    .catch(() => {});
+  await page
+    .waitForSelector("h1,h2,h3,p,[role=heading]", {
+      state: "visible",
+      timeout: 3000,
+    })
+    .catch(() => {});
+  await settle(page);
+  const info = await readSource(page);
+  if (info.reason) throw new CaptureError(info.reason);
+  const assets: Asset[] = [],
+    slides: { id: string; text: string; y: number; src: string }[] = [];
+  const rejected: { y: number; reason: string }[] = [];
+  const seen: { pixels: Buffer; frame: boolean }[] = [];
+  let palette: Awaited<ReturnType<typeof analyze>> | undefined;
+  const target = dir && join(dir, "capture");
+  if (target) await mkdir(target, { recursive: true });
+  const start = Date.now();
+  const nodes = page.locator("main").first();
+  const root = (await nodes.count()) ? nodes : page.locator("body");
+  const headings = root.locator("h1,h2,h3,[role=heading],p");
+  const visited = new Set<number>();
+  for (const candidate of info.candidates) {
+    if (slides.length >= 4 || visited.size >= 9 || Date.now() - start > 45000)
+      break;
+    const node = headings.nth(candidate.index);
+    const pos = await node
+      .evaluate(
+        (el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom + scrollY < innerHeight * 0.8
+            ? 0
+            : Math.max(
+                0,
+                Math.min(
+                  document.documentElement.scrollHeight - innerHeight,
+                  Math.round(r.top + scrollY - 160),
+                ),
+              );
+        },
+        undefined,
+        { timeout: 1200 },
+      )
+      .catch(() => -1);
+    if (
+      pos < 0 ||
+      visited.has(pos) ||
+      slides.some((s) => Math.abs(s.y - pos) < 440 || s.text === candidate.text)
+    )
+      continue;
+    visited.add(pos);
+    await page.evaluate((y) => scrollTo(0, y), pos);
+    await settle(page);
+    const view = await inspectViewport(page);
+    const y = view.y;
+    const anchor = view.anchors.find(
+      (a) => a.text === candidate.text && a.index === candidate.index,
+    );
+    if (view.covered || !anchor) {
+      rejected.push({ y, reason: "covered" });
+      continue;
+    }
+    const broken = view.media.filter((m) => m.broken);
+    if (broken.length) rejected.push({ y, reason: "broken" });
+    if (
+      broken.some(
+        (m) => m.box.width * m.box.height > view.width * view.height * 0.1,
+      )
+    )
+      continue;
+    const buf = await page.screenshot({
+      type: "jpeg",
+      quality: 93,
+      animations: "disabled",
+      timeout: 8000,
+    });
+    const pageBox = (b: Box) => ({ ...b, x: b.x + view.x, y: b.y + y });
+    async function save(
+      image: Buffer,
+      kind: string,
+      box: Box,
+      label: string,
+      frame: boolean,
+    ) {
+      const stats = await analyze(image);
+      if (
+        stats.blank ||
+        seen.some((s) => s.frame === frame && duplicate(s.pixels, stats.pixels))
+      ) {
+        rejected.push({ y, reason: stats.blank ? "blank" : "duplicate" });
+        return;
+      }
+      const text = candidate.text;
+      const id = createHash("sha256")
+        .update(JSON.stringify([url, kind, frame, text, label]))
+        .digest("hex")
+        .slice(0, 20);
+      if (assets.some((a) => a.id === id)) return;
+      seen.push({ pixels: stats.pixels, frame });
+      const file = id + ".jpg";
+      if (target) await writeFile(join(target, file), image);
+      assets.push({
+        id,
+        kind,
+        file,
+        box,
+        anchor: pageBox(anchor!.box),
+        text,
+        label,
+        frame,
+        rank: 0,
+      });
+      if (frame) {
+        palette ??= stats;
+        slides.push({
+          id,
+          text,
+          y,
+          src: "data:image/jpeg;base64," + image.toString("base64"),
+        });
+      }
+    }
+    const media = view.media
+      .filter((m) => !m.broken)
+      .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height);
+    const kind =
+      y < 240
+        ? "hero"
+        : media.some((m) => m.kind === "product")
+          ? "product"
+          : "feature";
+    await save(
+      buf,
+      kind,
+      { x: view.x, y, width: view.width, height: view.height },
+      "",
+      true,
+    );
+    for (const m of media.slice(0, 6)) {
+      const crop = await sharp(buf)
+        .extract({
+          left: m.box.x,
+          top: m.box.y,
+          width: m.box.width,
+          height: m.box.height,
+        })
+        .jpeg({ quality: 93 })
+        .toBuffer();
+      await save(crop, m.kind, pageBox(m.box), m.label, false);
+    }
+  }
+  if (!slides.length || !palette)
+    throw new CaptureError(
+      rejected.some((r) => r.reason === "broken")
+        ? "broken"
+        : rejected.some((r) => r.reason === "covered")
+          ? "covered"
+          : "empty",
+    );
+  for (const kind of ["logo", "hero", "product", "feature"]) {
+    assets
+      .filter((a) => a.kind === kind)
+      .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)
+      .forEach((a, i) => (a.rank = i + 1));
+  }
+  const { color, dark } = palette;
+  const track = dark
+    ? "driving-128bpm"
+    : slides.length > 2
+      ? "upbeat-120bpm"
+      : "chill-96bpm";
+  const copy = (info.desc || slides[0].text)
+    .split(/(?<=[.!?。！？])\s+/)
+    .slice(0, 2)
+    .join(" ");
+  const caption = [
+    (copy.toLowerCase().includes(info.name.toLowerCase())
+      ? ""
+      : info.name + " — ") +
+      (copy.length > 260 ? copy.slice(0, 255) + "…" : copy),
+    url,
+  ].join("\n\n");
+  const shots = slides.map(({ id, text, y }) => ({ id, text, y }));
+  const manifest = {
+    version: 1,
+    domain: info.domain,
+    name: info.name,
+    desc: info.desc,
+    shots,
+    assets,
+    rejected,
+    color,
+    dark,
+    track,
+    caption,
+    captionAssetId: slides[0].id,
+  };
+  if (target)
+    await writeFile(
+      join(target, "manifest.json"),
+      JSON.stringify(manifest, null, 2),
+    );
+  return { ...manifest, slides };
+}
+
+export async function capture(url: string, dir?: string) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
@@ -38,7 +279,7 @@ export async function capture(url: string) {
           ["media", "websocket"].includes(req.resourceType()) ||
           !["GET", "HEAD"].includes(req.method())
         )
-          return route.abort();
+          return await route.abort();
         await check(req.url());
         await route.continue();
       } catch {
@@ -50,163 +291,25 @@ export async function capture(url: string) {
       waitUntil: "commit",
       timeout: 30000,
     });
-    if (!response?.ok()) throw Error("Website returned " + response?.status());
+    if (!response?.ok())
+      throw new CaptureError(
+        response?.status() === 401
+          ? "login"
+          : [403, 429, 451].includes(response?.status() ?? 0)
+            ? "restricted"
+            : "network",
+      );
     await page
       .waitForLoadState("domcontentloaded", { timeout: 15000 })
       .catch(() => {});
-    await page.waitForTimeout(2000);
-    await page
-      .addStyleTag({
-        content:
-          '[id*="cookie" i],[class*="cookie-banner" i],iframe{display:none!important}html{scroll-behavior:auto!important}',
-      })
-      .catch(() => {});
-    // tsx wraps named functions in serialized Playwright callbacks.
-    await page.evaluate("window.__name = fn => fn");
-    const info = await page.evaluate(() => {
-      const clean = (s: string) => s.replace(/\s+/g, " ").trim();
-      const visible = (el: HTMLElement) =>
-        el.offsetWidth > 3 &&
-        el.offsetHeight > 3 &&
-        !!el.innerText.trim() &&
-        !el.closest("nav,footer,dialog,[role=navigation]");
-      const main = document.querySelector("main") || document.body;
-      const items = [
-        ...main.querySelectorAll<HTMLElement>("h1,h2,h3,[role=heading],p"),
-      ].filter(visible);
-      const pick = (q: string) =>
-        document.querySelector<HTMLMetaElement>("meta[" + q + "]")?.content ||
-        "";
-      const domain = location.hostname.replace(/^www\./, "");
-      const name =
-        pick('property="og:site_name"') ||
-        document.title
-          .split(/ [|—–-] /)
-          .map(clean)
-          .find(
-            (t) =>
-              t
-                .toLowerCase()
-                .replace(/\W/g, "")
-                .includes(domain.split(".")[0].replace(/\W/g, "")) &&
-              t.length < 35,
-          ) ||
-        domain;
-      const summary = clean(
-        pick('name="description"') || pick('property="og:description"'),
-      );
-      const lead = items.find(
-        (e) =>
-          e.tagName === "P" &&
-          !e.querySelector("a,button") &&
-          e.innerText.length > 36 &&
-          e.innerText.length < 190,
-      )?.innerText;
-      const desc = clean(
-        (summary !== document.title && summary.length > 48 ? summary : "") ||
-          lead ||
-          summary ||
-          document.title,
-      );
-      const shots: { text: string; y: number }[] = [];
-      for (const el of items) {
-        const text = clean(el.innerText);
-        const y = Math.max(
-          0,
-          Math.min(
-            document.documentElement.scrollHeight - innerHeight,
-            el.getBoundingClientRect().top + scrollY - 160,
-          ),
-        );
-        if (
-          text.length < 3 ||
-          text.length > 100 ||
-          /\b(sponsors?|sponsorship|newsletter|cookies?|privacy policy)\b|赞助商|隐私政策/i.test(
-            text,
-          ) ||
-          /^\S+\.(jsx?|tsx?|css|html|json|py)$/i.test(text) ||
-          (el.tagName === "P" && items.length > 6) ||
-          shots.some((s) => Math.abs(s.y - y) < 470 || s.text === text)
-        )
-          continue;
-        shots.push({ text, y });
-      }
-      if (!shots.length || shots[0].y > 400)
-        shots.unshift({ text: clean(document.title) || name, y: 0 });
-      shots[0].y = 0;
-      if (
-        shots[0].text.toLowerCase() === name.toLowerCase() &&
-        lead &&
-        lead.length <= 95
-      )
-        shots[0].text = clean(lead);
-      if (
-        !document.body.innerText.trim() ||
-        /just a moment|access denied|captcha/i.test(document.title)
-      )
-        throw Error("No accessible product content");
-      const detail = items.find(
-        (e) =>
-          e.tagName === "P" &&
-          !e.querySelector("a,button") &&
-          e.innerText !== lead &&
-          e.innerText.length > 30 &&
-          e.innerText.length < 122,
-      )?.innerText;
-      return { domain, name, desc, detail, shots: shots.slice(0, 4) };
-    });
-    const slides = [];
-    for (const shot of info.shots) {
-      await page.evaluate((y) => scrollTo(0, y), shot.y);
-      await page.waitForTimeout(600);
-      const buf = await page.screenshot({
-        type: "jpeg",
-        quality: 93,
-        animations: "disabled",
-        timeout: 8000,
-      });
-      slides.push({
-        ...shot,
-        src: "data:image/jpeg;base64," + buf.toString("base64"),
-      });
-    }
-    const pixels = await sharp(
-      Buffer.from(slides[0].src.split(",")[1], "base64"),
-    )
-      .resize(64, 40)
-      .removeAlpha()
-      .raw()
-      .toBuffer();
-    let best = 0,
-      color = [145, 170, 255],
-      sum = 0;
-    for (let i = 0; i < pixels.length; i += 3) {
-      const rgb = [...pixels.subarray(i, i + 3)];
-      const score = Math.max(...rgb) - Math.min(...rgb);
-      if (score > best) {
-        color = rgb;
-        best = score;
-      }
-      sum += rgb[1];
-    }
-    const dark = sum / 2560 < 125;
-    const track = dark
-      ? "driving-128bpm"
-      : slides.length > 2
-        ? "upbeat-120bpm"
-        : "chill-96bpm";
-    const copy = (info.desc || info.shots[0].text)
-      .split(/(?<=[.!?。！？])\s+/)
-      .slice(0, 2)
-      .join(" ");
-    const caption = [
-      (copy.toLowerCase().includes(info.name.toLowerCase())
-        ? ""
-        : info.name + " — ") +
-        (copy.length > 260 ? copy.slice(0, 255) + "…" : copy),
-      url,
-    ].join("\n\n");
-    return { ...info, slides, color, track, caption, dark };
+    return await collect(page, url, dir);
+  } catch (e) {
+    if (e instanceof CaptureError) throw e;
+    if (e instanceof Error && e.name === "TimeoutError")
+      throw new CaptureError("timeout");
+    if (e instanceof Error && e.message.includes("net::"))
+      throw new CaptureError("network");
+    throw e;
   } finally {
     await browser.close();
   }

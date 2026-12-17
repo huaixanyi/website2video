@@ -11,6 +11,13 @@ const db = new DatabaseSync("out/jobs.sqlite");
 db.exec(
   "CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,url TEXT,state TEXT,progress INTEGER); UPDATE jobs SET state='queued' WHERE state IN ('reading','rendering')",
 );
+if (
+  !db
+    .prepare("PRAGMA table_info(jobs)")
+    .all()
+    .some((c) => c.name === "error")
+)
+  db.exec("ALTER TABLE jobs ADD COLUMN error TEXT");
 const update = db.prepare("UPDATE jobs SET state=?,progress=? WHERE id=?");
 let busy = false;
 function run() {
@@ -27,9 +34,17 @@ function run() {
     execArgv: ["--import", "tsx"],
     timeout: 540000,
   });
-  child.on("message", (n) =>
-    update.run("rendering", 20 + Math.floor(Number(n) / 9), job.id),
-  );
+  child.on("message", (n) => {
+    if (typeof n === "number")
+      update.run("rendering", 20 + Math.floor(n / 9), job.id);
+    else if (
+      n &&
+      typeof n === "object" &&
+      "error" in n &&
+      typeof n.error === "string"
+    )
+      db.prepare("UPDATE jobs SET error=? WHERE id=?").run(n.error, job.id);
+  });
   child.on("exit", (code) => {
     update.run(code === 0 ? "ready" : "failed", code === 0 ? 100 : 0, job.id);
     busy = false;
@@ -47,7 +62,9 @@ app.post<{ Body: { url: string } }>("/api/jobs", async (req, res) => {
     return res.code(400).send({ error: "Enter a public website address." });
   }
   const id = crypto.randomUUID();
-  db.prepare("INSERT INTO jobs VALUES(?,?,'queued',0)").run(id, url);
+  db.prepare(
+    "INSERT INTO jobs(id,url,state,progress) VALUES(?,?,'queued',0)",
+  ).run(id, url);
   run();
   return { id };
 });
