@@ -282,6 +282,25 @@ export function inspectViewport(page: Page) {
     });
     return {
       x: Math.round(scrollX),
+      regions: [
+        ...main.querySelectorAll<HTMLElement>(
+          "pre,figure,canvas,video,img,a,button",
+        ),
+      ]
+        .flatMap((el) => {
+          const box = rect(el);
+          const control = el.matches("a,button");
+          if (
+            box.width < (control ? 120 : 240) ||
+            box.height < (control ? 36 : 120) ||
+            !hit(el) ||
+            el.closest("nav,footer,dialog,header")
+          )
+            return [];
+          return [{ box, control }];
+        })
+        .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)
+        .slice(0, 12),
       headlines: [...main.querySelectorAll<HTMLElement>("a[href]")]
         .filter(
           (el) =>

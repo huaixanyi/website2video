@@ -50,6 +50,8 @@ type Asset = {
   file: string;
   box: Box;
   anchor: Box;
+  descriptionBox?: Box;
+  regions?: { box: Box; control: boolean }[];
   text: string;
   label: string;
   frame: boolean;
@@ -170,6 +172,17 @@ export async function collect(page: Page, url: string, dir?: string) {
         file,
         box,
         anchor: pageBox(anchor!.box),
+        descriptionBox: frame
+          ? view.anchors.find(
+              (v) =>
+                v.paragraph &&
+                v.box.width >= 260 &&
+                v.box.height >= 60 &&
+                v.box.y >= anchor!.box.y &&
+                v.box.y - anchor!.box.y < 360,
+            )?.box
+          : undefined,
+        regions: frame ? view.regions : undefined,
         text,
         label,
         frame,

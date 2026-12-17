@@ -74,3 +74,7 @@ VLC initially featured a download platform as a standalone scene. The director n
 This iteration is local only by request. Remote deployment and final submission including complete session exports remain pending. Keep the server on loopback. URL checks alone do not isolate browser egress or protect against DNS rebinding. Jobs are retained on disk until manually removed. Before public use add network isolation, request limits, access controls and retention policies.
 
 The default editorial logic uses page text and geometry without a model. Sparse pages may have very little visual variety, dynamic content can change between captures, and cookie walls, login requirements or slow sites can prevent useful results. The music grid is specific to the three supplied recordings.
+
+## Short-page pacing
+
+Node.js previously received one 19-second body shot. Six beat-aligned body shots now share that time, with a four-second cap. Visible DOM bounds provide detail crops and page labels supply kinetic type. No tab clicks are simulated. After reviewing clipped lines in the first render, I switched to scaling entire element crops. The second local run for https://nodejs.org/en (765158cb-c9a2-43ac-9e40-ca1688d87f7b) had eight shots including intro and outro, at most 3.5 seconds each. Reviewed all eight midpoint samples. FFprobe confirmed 720 consecutive timestamps at 30 fps. Chrome played through 24 seconds with audio and reported 9 dropped frames in isolation, 160 during concurrent tests. All 25 tests passed.

@@ -110,11 +110,16 @@ export async function prepare(f: Film) {
   function picture(s: Shot, p: number, enter: number) {
     const im = images.get(s.assetId)!;
     const wide = s.layout === "wide",
-      w = wide ? 1550 : 1040;
+      w =
+        s.layout === "detail"
+          ? Math.min(1420, (800 * s.crop.width) / s.crop.height)
+          : wide
+            ? 1550
+            : 1040;
     const a = s.crop,
       h = (w * a.height) / a.width;
-    const x = wide ? 960 : 1300,
-      y = wide ? 695 : 553;
+    const x = wide || s.layout === "detail" ? 960 : 1300,
+      y = s.layout === "detail" ? 585 : wide ? 695 : 553;
     const target = s.focus;
     const strength = target
       ? Math.max(
@@ -124,9 +129,11 @@ export async function prepare(f: Film) {
             0.92 * Math.min(a.width / target.width, a.height / target.height),
           ),
         )
-      : wide
-        ? 1.11
-        : 1.055;
+      : s.layout === "detail"
+        ? 1
+        : wide
+          ? 1.11
+          : 1.055;
     const q = s.motion === "pull" ? 1 - p : p;
     const zoom = 1 + (strength - 1) * q;
     const sw = a.width / zoom,
@@ -143,6 +150,7 @@ export async function prepare(f: Film) {
       y + 28 * (1 - enter),
     );
     c.scale(0.97 + 0.03 * enter, 0.97 + 0.03 * enter);
+    if (s.layout === "detail") c.scale(0.88 + 0.12 * q, 0.88 + 0.12 * q);
     c.shadowColor = "#0004";
     c.shadowBlur = 54;
     c.shadowOffsetY = 18;
@@ -224,7 +232,18 @@ export async function prepare(f: Film) {
       c.fill();
       text(f.name, 143, 48, 870, 78, 43, 30);
       text(f.domain, 1060, 48, 758, 78, 32, 26, 1, "right", sans, 400);
-      if (s.layout === "headline") {
+      if (s.layout === "detail") {
+        picture(s, p, enter);
+      } else if (s.layout === "kinetic") {
+        c.save();
+        c.translate(960, 540);
+        c.scale(0.95 + 0.05 * p, 0.95 + 0.05 * p);
+        text(s.text, -815, -300, 1630, 600, 176, 48, smooth(t * 2.6), "center");
+        c.fillStyle = accent;
+        const width = 720 * smooth(t * 1.8);
+        c.fillRect(-width / 2, 330, width, 12);
+        c.restore();
+      } else if (s.layout === "headline") {
         text(s.text, 112, 178, 1670, 695, 118, 44, reveal, "left", serif);
         c.fillStyle = ink;
         c.fillRect(112, 934, 1696 * enter, 3);

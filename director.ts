@@ -3,7 +3,8 @@ import { grid } from "./music";
 
 type Asset = Manifest["assets"][number];
 type Category = "tool" | "shop" | "editorial" | "general";
-type Layout = "brand" | "split" | "wide" | "close" | "headline";
+type Layout =
+  "brand" | "split" | "wide" | "close" | "headline" | "detail" | "kinetic";
 type Source =
   "name" | "domain" | "desc" | "text" | "paragraph" | "action" | "headline";
 type Evidence = { assetId: string; source: Source; quote: string };
@@ -170,6 +171,7 @@ export function validate(m: Manifest, b: Storyboard) {
     if (s.start !== cursor || !Number.isInteger(s.end) || s.end <= s.start)
       throw Error("Timeline gap or overlap");
     cursor = s.end;
+    if (s.end - s.start > 120) throw Error("Shot exceeds four seconds");
     if (resolve(s.evidence).id !== s.assetId || s.text !== s.evidence.quote)
       throw Error("Unsubstantiated shot");
     if (
@@ -197,8 +199,9 @@ export function validate(m: Manifest, b: Storyboard) {
       throw Error("Invalid crop");
     if (
       !s.text.trim() ||
-      length(s.text) > 100 ||
-      s.end - s.start < Math.max(30, length(s.text) * 1.5)
+      (s.layout !== "detail" &&
+        (length(s.text) > 100 ||
+          s.end - s.start < Math.max(30, length(s.text) * 1.5)))
     )
       throw Error("Unreadable text");
   }
@@ -525,35 +528,126 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
     action ? "保留页面原有行动号召" : "没有合适的按钮，显示访问域名",
   );
   const endBeat = Math.round(630 / beat);
-  const duration = endBeat - 4;
+  // Six body shots leave room for complete beats at every supported tempo.
   const body = scenes.slice(1, -1);
-  // Reserve enough whole beats for reading before distributing spare time.
-  const minimum = body.map((s) =>
-    Math.ceil(Math.max(31, length(s.text) * 1.5 + 1) / beat),
-  );
-  let spare = duration - minimum.reduce((a, b) => a + b, 0);
-  // Drop the lowest-ranked detail instead of shortening its quote.
-  while (spare < 0 && body.length > 1) {
-    spare += minimum.pop()!;
-    body.pop();
-    scenes.splice(-2, 1);
-  }
-  const weights = body.map((s) => Math.max(38, length(s.text)));
-  const total = weights.reduce((a, b) => a + b, 0);
-  let cursor = 0,
-    reserved = 4,
-    weight = 0;
-  scenes.forEach((s, i) => {
-    s.start = cursor;
-    if (i > 0 && i <= body.length) {
-      weight += weights[i - 1];
-      reserved += minimum[i - 1];
+  const maxBeats = Math.floor(120 / beat);
+  const minBeats = (s: Shot) =>
+    s.layout === "detail"
+      ? 3
+      : Math.ceil(Math.max(31, length(s.text) * 1.5) / beat);
+  // Keep long quotes in the caption. Show the source itself if the quote
+  // cannot be read in four seconds.
+  for (const s of body)
+    if (minBeats(s) > maxBeats) {
+      s.layout = "detail";
+      s.reason = "Show the original page without an overlong overlay";
     }
-    const point = reserved + Math.round((spare * weight) / total);
-    s.end = cursor = i === scenes.length - 1 ? 720 : frame(point);
+  const labels = frames
+    .flatMap((a) => [
+      ...a.actions
+        .filter(
+          (t) =>
+            /^(create|write|read|build|manage|design|share|work|explore|learn|edit)\b/i.test(
+              t,
+            ) || zh.test(t),
+        )
+        .map((t) => evidence(a, "action", t)),
+      ...a.headlines.map((t) => evidence(a, "headline", t)),
+      ...a.paragraphs.flatMap((t) =>
+        sentences(t).map((q) => evidence(a, "paragraph", q)),
+      ),
+    ])
+    .filter((e) => good(e.quote, language, 48));
+  const seenLabels = new Set(body.map((s) => key(s.text)));
+  const sources = body.slice();
+  let detailIndex = 0;
+  while (body.length < 6) {
+    const source = sources[detailIndex % sources.length];
+    const a = frames.find((v) => v.id === source.assetId)!;
+    if (body.length % 2 === 0 && body.at(-1)?.layout !== "headline") {
+      const e =
+        labels.find((v) => !seenLabels.has(key(v.quote))) ??
+        (body.some((s) => s.layout === "kinetic")
+          ? undefined
+          : evidence(first, name === m.name ? "name" : "domain", name));
+      if (e && length(e.quote) <= 55) {
+        seenLabels.add(key(e.quote));
+        const asset = frames.find((v) => v.id === e.assetId)!;
+        body.push({
+          ...source,
+          layout: "kinetic",
+          text: e.quote,
+          evidence: e,
+          assetId: e.assetId,
+          crop: {
+            x: 0,
+            y: 0,
+            width: asset.box.width,
+            height: asset.box.height,
+          },
+          focus: undefined,
+          reason: "Animate verified page copy",
+        });
+        continue;
+      }
+    }
+    const { width, height } = a.box;
+    const anchor = {
+      ...a.anchor,
+      x: a.anchor.x - a.box.x,
+      y: a.anchor.y - a.box.y,
+    };
+    const targets = [
+      a.descriptionBox ?? anchor,
+      ...(a.regions ?? []).filter((r) => !r.control).map((r) => r.box),
+      ...(a.regions ?? [])
+        .filter((r) => r.control)
+        .map((r) => r.box)
+        .sort((a, b) => a.y - b.y),
+    ];
+    const index = Math.floor(detailIndex / sources.length);
+    const target = targets[index] ?? anchor;
+    const scale = [0.94, 0.72, 0.54, 0.84][(index - targets.length + 4) % 4];
+    const exact = index < targets.length;
+    const w = exact
+        ? Math.min(width, target.width + 12)
+        : Math.round(width * scale),
+      h = exact
+        ? Math.min(height, target.height + 12)
+        : Math.round(height * scale);
+    const center = (pos: number, size: number, limit: number) =>
+      Math.max(0, Math.min(limit - size, Math.round(pos - size / 2)));
+    const crop = {
+      x: center(target.x + target.width / 2, w, width),
+      y: center(target.y + target.height / 2, h, height),
+      width: w,
+      height: h,
+    };
+    body.push({
+      ...source,
+      layout: "detail",
+      crop,
+      focus: undefined,
+      motion: detailIndex++ % 2 ? "pull" : "push",
+      transition: "slide",
+      reason: "Frame a visible page region",
+    });
+  }
+  const counts = body.map(minBeats);
+  const duration = endBeat - 4;
+  while (counts.reduce((a, b) => a + b, 0) < duration) {
+    const shortest = counts.indexOf(Math.min(...counts));
+    counts[shortest]++;
+  }
+  scenes.splice(1, scenes.length - 2, ...body);
+  let point = 4;
+  scenes.forEach((s, i) => {
+    s.start = i ? scenes[i - 1].end : 0;
+    if (i > 0 && i <= body.length) point += counts[i - 1];
+    s.end = i === scenes.length - 1 ? 720 : frame(point);
   });
   const eligible = body.filter(
-    (s) => s.layout !== "headline" && s.end - s.start >= 30,
+    (s) => s.layout === "split" || s.layout === "wide",
   );
   const score = (s: Shot) => {
     const a = m.assets.find((a) => a.id === s.assetId)!;

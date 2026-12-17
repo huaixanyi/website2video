@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { direct, validate } from "./director";
+import { grid } from "./music";
 import type { Manifest } from "./capture";
 
 test("prefer product actions to platform download headings", () => {
@@ -15,7 +16,9 @@ test("prefer product actions to platform download headings", () => {
   assert.equal(b.scenes[2].layout, "wide");
   assert.equal(b.scenes[2].crop.height, 576);
   assert.deepEqual(
-    b.scenes.slice(1, -1).map((s) => s.text),
+    b.scenes
+      .filter((s) => ["wide", "split"].includes(s.layout))
+      .map((s) => s.text),
     ["Desktop player", "Create skins with the editor."],
   );
 });
@@ -43,19 +46,18 @@ test("dense stories keep whole headlines within their reading budget", () => {
   );
   const m = example("A magazine of stories.", titles, "");
   const b = direct(m);
-  assert.equal(b.scenes.length, 5);
-  assert.equal(
-    direct(
-      example(
-        m.desc,
-        titles.map((t) => t.replace("tomorrow", "today")),
-        "",
-      ),
-    ).scenes.length,
-    6,
+  for (const scene of b.scenes.slice(1, -1)) {
+    assert.ok(scene.end - scene.start <= 120);
+    if (scene.layout === "detail")
+      assert.ok(titles.includes(scene.evidence.quote));
+    else assert.ok(scene.text === m.name || titles.includes(scene.text));
+  }
+  assert.deepEqual(
+    new Set(
+      b.scenes.filter((s) => s.layout === "detail").map((s) => s.assetId),
+    ),
+    new Set(m.assets.map((a) => a.id)),
   );
-  for (const scene of b.scenes.slice(1, -1))
-    assert.ok(titles.includes(scene.text));
   assert.equal(b.scenes.at(-1)?.end, 720);
 });
 
@@ -106,7 +108,11 @@ test("tool story follows visible actions and preserves the exact page path", () 
   assert.equal(b.scenes.at(-1)?.text, "Get started");
   assert.equal(b.scenes[2].layout, "wide");
   assert.ok(b.scenes[2].crop.height < 900);
-  assert.equal(b.scenes.filter((s) => s.text === "Share a report").length, 1);
+  assert.equal(
+    b.scenes.filter((s) => s.layout !== "detail" && s.text === "Share a report")
+      .length,
+    1,
+  );
   assert.ok(!JSON.stringify(b).includes("StartedLearn"));
   assert.ok(b.caption.endsWith(m.url));
   assert.deepEqual(b, direct(m));
@@ -146,10 +152,48 @@ test("editorial uses a specific linked headline and falls back to domain", () =>
   assert.equal(b.scenes[2].text, m.assets[1].headlines[0]);
   assert.equal(b.scenes.at(-1)?.text, m.domain);
 });
+test("short pages use distinct DOM crops and stay on beat at all three tempos", () => {
+  for (const [desc, dark, track] of [
+    ["A developer tool for building software.", false, "upbeat-120bpm"],
+    ["A developer tool for building software.", true, "driving-128bpm"],
+    ["A magazine of stories.", false, "chill-96bpm"],
+  ] as const) {
+    const m = example(desc, ["Organize projects"], "Create a project");
+    m.dark = dark;
+    m.assets[0].regions = [
+      { control: false, box: { x: 700, y: 215, width: 620, height: 320 } },
+      { control: true, box: { x: 100, y: 450, width: 360, height: 50 } },
+    ];
+    const b = direct(m);
+    assert.equal(b.track, track);
+    const g = grid(b.track);
+    for (const s of b.scenes) {
+      assert.ok(s.end - s.start <= 120);
+      assert.equal(s.start, g.frame(Math.round(s.start / g.beat)));
+    }
+    assert.ok(
+      b.scenes.some(
+        (s) => s.layout === "kinetic" && s.text === "Create a project",
+      ),
+    );
+    for (const { box } of m.assets[0].regions)
+      assert.ok(
+        b.scenes.some(
+          (s) =>
+            s.layout === "detail" &&
+            s.crop.x === box.x - 6 &&
+            s.crop.width === box.width + 12,
+        ),
+      );
+  }
+});
+
 test("one screen, no truncated copy and no fabricated claims", () => {
   const m = example("A simple app for the", ["Organize projects"], "");
   const b = direct(m);
-  assert.equal(b.scenes.length, 3);
+  assert.ok(b.scenes.slice(1, -1).every((s) => s.end - s.start <= 120));
+  assert.ok(b.scenes.some((s) => String(s.layout) === "kinetic"));
+  assert.ok(new Set(b.scenes.map((s) => JSON.stringify(s.crop))).size >= 3);
   assert.equal(b.value, "Organize projects");
   assert.equal(b.scenes.at(-1)?.end, 720);
   assert.throws(() => direct({ ...m, assets: [] }));
