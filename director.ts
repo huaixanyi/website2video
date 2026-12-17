@@ -409,13 +409,6 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
   function add(a: Asset, e: Evidence, layout: Layout, reason: string) {
     const { width, height } = a.box;
     const crop = { x: 0, y: 0, width, height };
-    if (layout === "wide" && e.source !== "headline") {
-      crop.height = Math.round(height * 0.64);
-      crop.y = Math.max(
-        0,
-        Math.min(height - crop.height, Math.round(a.anchor.y - a.box.y - 90)),
-      );
-    }
     const region = m.assets
       .filter(
         (r) =>
@@ -436,6 +429,7 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
       ? { ...region.box, x: region.box.x - a.box.x, y: region.box.y - a.box.y }
       : undefined;
     if (layout === "wide") {
+      crop.height = Math.round(height * 0.64);
       const center = focus
         ? focus.y + focus.height / 2
         : category === "tool"

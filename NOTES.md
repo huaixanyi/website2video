@@ -61,6 +61,14 @@ An initial output was full-range yuvj420p. The encoder now explicitly converts t
 
 I inspected the opening, each cut at offsets -4, -1, 0, +4 and +23, the selected poster and frame 719. Text is partially masked during the intended reveals. There were no uniform frames or unintended overlaps in settled shots. Each video decoded to 720 frames. Chrome reached 24 seconds and registered audio in all 24 one-second windows. It reported 2 to 3 dropped frames for React, including 2 in a separate run, and none on the other two samples. Audio was downmixed to 16 kHz mono for measurements. Each half-second window correlated at least 0.988 with the source after applying the planned fade. No measured clipping or silent interval was found. The audio tool omitted the listening output, so subjective listening remains unconfirmed.
 
+## Reduced T06/T07 and T08 local checks
+
+Kept the single worker and existing progress UI. A file URL and a loopback address returned 400. Failed captures returned 404 for the unavailable video. The same form accepted another submission after an error. Chrome checked all downloads, caption preview and clipboard text with Windows line endings normalized. At 375 CSS pixels the result fit without horizontal scrolling.
+
+In one warm queue batch, Nature failed behind an overlay after 16.27 s. The Metropolitan Museum of Art finished after 61.83 s and VLC after 128.65 s from batch start. Both files had 720 H.264 frames at 1080p and AAC audio. This tests recovery and queued completion, not cold startup or universal access. Blender, Smithsonian Magazine, W3C and Raspberry Pi restricted access. Other attempts also encountered network or address validation errors.
+
+VLC initially featured a download platform as a standalone scene. The director now prefers visible action text to platform labels. The resulting editor link exposed a wide screenshot overlapping its title. I applied the same bounded wide crop to linked actions and added a regression assertion. The corrected render uses the existing capture under out/review-91771a8d-3ac8-4d0f-80ab-ad0ae4d18ed5, separate from the original browser job.
+
 ## Limitations
 
 This iteration is local only by request. Remote deployment and final submission including complete session exports remain pending. Keep the server on loopback. URL checks alone do not isolate browser egress or protect against DNS rebinding. Jobs are retained on disk until manually removed. Before public use add network isolation, request limits, access controls and retention policies.

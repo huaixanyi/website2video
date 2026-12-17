@@ -12,6 +12,8 @@ test("prefer product actions to platform download headings", () => {
   m.assets[1].headlines = ["Create skins with the editor."];
   const b = direct(m);
   assert.equal(b.category, "tool");
+  assert.equal(b.scenes[2].layout, "wide");
+  assert.equal(b.scenes[2].crop.height, 576);
   assert.deepEqual(
     b.scenes.slice(1, -1).map((s) => s.text),
     ["Desktop player", "Create skins with the editor."],
