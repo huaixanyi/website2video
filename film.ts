@@ -41,7 +41,7 @@ export async function prepare(f: Film) {
   return (frame: number, png = false) => {
     const t = frame / 30;
     const beat = f.dark ? 60 / 128 : f.track.startsWith("chill") ? 0.625 : 0.5;
-    const n = Math.max(3, images.length);
+    const n = images.length;
     const end = beat * Math.round(21 / beat);
     const opening = 4 * beat;
     const times = Array.from(
@@ -86,13 +86,10 @@ export async function prepare(f: Film) {
       c.fillRect(960 - 90 * reveal, 298, 180 * reveal, 14);
       c.textAlign = "left";
     } else {
-      const idx = Math.min(j, images.length - 1);
+      const idx = j;
       const wide = j === 1;
       const im = images[idx];
-      const text =
-        j >= images.length
-          ? ((j === 2 && f.detail) || f.desc || f.name).slice(0, 125)
-          : f.slides[idx].text;
+      const text = f.slides[idx].text;
       c.fillStyle = accent;
       c.beginPath();
       c.arc(106, 85, 16, 0, 7);

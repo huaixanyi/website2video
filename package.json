@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node smoke.mjs",
     "build": "tsc --noEmit && vite build",
-    "start": "tsx server.ts"
+    "start": "tsx server.ts",
+    "test:capture": "node --import tsx --test capture.test.ts"
   },
   "repository": {
     "type": "git",
