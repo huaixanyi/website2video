@@ -44,7 +44,7 @@ export type Film = Storyboard & {
 
 const zh = /\p{Script=Han}/u;
 const generic =
-  /^(?:home|welcome|menu|overview|news|latest news|more|features|pricing|contact us|首页|欢迎|更多|新闻|功能|价格)$/i;
+  /^(?:home|welcome|menu|overview|news|latest news|more|features|pricing|contact us|windows|macos|linux|android|ios|首页|欢迎|更多|新闻|功能|价格)$/i;
 const noise =
   /cookies?|privacy policy|sign in|newsletter|sponsors?|copyright|all rights reserved|隐私政策|订阅邮件|赞助商|登录|(?:get started|learn more|shop now|buy now|立即购买|了解更多).*(?:get started|learn more|buy now|shop now|了解更多|立即购买)/i;
 const cta =
@@ -53,7 +53,7 @@ const rules = {
   shop: /\b(?:shop|buy|cart|furniture|accessories|shipping|store|checkout|collection|sale|sneakers|clothing)\b|购买|购物车|包邮|商城|新品|选购|系列|下单/i,
   editorial:
     /\b(?:books?|ebooks?|stories|articles?|magazine|journal|reading|readers|newsroom|newspaper|photography|exploration|latest stories|podcasts?)\b|文章|专栏|杂志|阅读|图书|书籍|故事|资讯/i,
-  tool: /\b(?:software|build|create|tools?|workspace|platform|dashboard|code|framework|developers?|interfaces?|automate|manage|design|app|library)\b|管理|平台|创建|工具|软件|设计|开发|协作|自动化|看板/i,
+  tool: /\b(?:software|media player|build|create|tools?|workspace|platform|dashboard|code|framework|developers?|interfaces?|automate|manage|design|app|library)\b|播放器|管理|平台|创建|工具|软件|设计|开发|协作|自动化|看板/i,
 };
 const profiles = {
   tool: {
@@ -326,7 +326,17 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
     const pool = (
       category === "editorial"
         ? [...headlines, ...paragraphs, title]
-        : [title, ...paragraphs]
+        : [
+            title,
+            ...paragraphs,
+            ...(category === "tool" && index > 0
+              ? headlines.filter((e) =>
+                  /^(create|edit|share|build|manage|automate)\s|^(创建|管理|编辑|分享)/i.test(
+                    e.quote,
+                  ),
+                )
+              : []),
+          ]
     ).filter((e) => good(e.quote, language) && key(e.quote) !== key(name));
     const chosen =
       direction?.picks[index] ??

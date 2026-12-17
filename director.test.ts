@@ -3,6 +3,21 @@ import assert from "node:assert/strict";
 import { direct, validate } from "./director";
 import type { Manifest } from "./capture";
 
+test("prefer product actions to platform download headings", () => {
+  const m = example(
+    "Open source media player.",
+    ["Desktop player", "Customize", "Windows"],
+    "Download",
+  );
+  m.assets[1].headlines = ["Create skins with the editor."];
+  const b = direct(m);
+  assert.equal(b.category, "tool");
+  assert.deepEqual(
+    b.scenes.slice(1, -1).map((s) => s.text),
+    ["Desktop player", "Create skins with the editor."],
+  );
+});
+
 test("poster avoids failed assets, transition frames and incomplete motion", () => {
   const m = example(
     "A tool for planning.",
