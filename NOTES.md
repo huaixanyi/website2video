@@ -39,6 +39,14 @@ Chrome submission through preview took 40.26 s for React and 37.56 s for Nationa
 
 The language rule primarily distinguishes Chinese and English. Headline ranking by visible area cannot guarantee image relevance. The editorial fallback avoids enlarging later empty cards, but missing thumbnails may still be visible within a full-page shot. Fine-grained visual direction remains T05 work.
 
+## T04 optional vision checks
+
+The initial no-API milestone above predates five real Gemini 2.5 Flash vision requests. The gateway reported 24,105 input and 740 output tokens in total, without CNY charges or a verified tariff. Monetary cost is unknown. Tests used the explicitly authorized plaintext gateway. Do not include credentials in shared exports.
+
+I compared the same saved React and National Geographic frames through the rule and vision paths. The first model pass chose long React descriptions and generic section labels for the magazine. I narrowed the options to concise excerpts and specific article headlines where available. On the second pass both complete storyboards matched the rule output, including factual evidence and image assignments. React took 13.31 ms for rules vs 3,144 ms including vision, National Geographic 1.65 ms vs 2,760 ms. These two examples did not justify enabling external calls by default.
+
+A separate React run in on mode selected the validated model plan, took 3.317 s for planning and 41.485 s from browser submission to results. Playback and all three file comparisons passed. Six offline vision tests cover selection, disabled and missing credentials, malformed evidence, timeouts, retry behavior and budget fallback.
+
 ## Limitations
 
 This iteration is local only by request. Remote deployment and final submission including complete session exports remain pending. Keep the server on loopback. URL checks alone do not isolate browser egress or protect against DNS rebinding. Jobs are retained on disk until manually removed. Before public use add network isolation, request limits, access controls and retention policies.
