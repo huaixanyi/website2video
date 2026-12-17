@@ -17,6 +17,7 @@ type Shot = {
   evidence: Evidence;
   crop: { x: number; y: number; width: number; height: number };
   focus?: { x: number; y: number; width: number; height: number };
+  panelTitle?: boolean;
   motion: "push" | "pull" | "still";
   transition: "fade" | "slide";
   reason: string;
@@ -252,7 +253,7 @@ export type Direction = {
 // Only these source excerpts can be selected by the optional vision model.
 export function excerpts(m: Manifest, language: Storyboard["language"]) {
   return m.assets
-    .filter((a) => a.frame)
+    .filter((a) => a.frame && !a.interaction)
     .map((a, i) => {
       const choices: Evidence[] = [];
       for (const source of ["text", "paragraph", "headline", "desc"] as const) {
@@ -285,7 +286,7 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
     ? direction.picks.map((p) =>
         m.assets.find((a) => a.frame && a.id === p.assetId)!,
       )
-    : m.assets.filter((a) => a.frame);
+    : m.assets.filter((a) => a.frame && !a.interaction);
   const first = frames[0];
   if (!first) throw Error("No visual evidence");
   const language =
@@ -532,7 +533,7 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
   const body = scenes.slice(1, -1);
   const maxBeats = Math.floor(120 / beat);
   const minBeats = (s: Shot) =>
-    s.layout === "detail"
+    s.layout === "detail" && !s.panelTitle
       ? 3
       : Math.ceil(Math.max(31, length(s.text) * 1.5) / beat);
   // Keep long quotes in the caption. Show the source itself if the quote
@@ -560,8 +561,34 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
     .filter((e) => good(e.quote, language, 48));
   const seenLabels = new Set(body.map((s) => key(s.text)));
   const sources = body.slice();
+  const panels = m.assets
+    .filter((a) => a.frame && a.interaction)
+    .slice(0, 6 - body.length);
+  const panelStart = Math.max(body.length, 2);
   let detailIndex = 0;
   while (body.length < 6) {
+    if (body.length >= panelStart && panels.length) {
+      const panel = panels.shift()!;
+      // Reserve at most three beats per extra panel even on dense pages.
+      const title = good(panel.label, language, Math.floor((3 * beat) / 1.5));
+      const e = title
+        ? evidence(panel, "text", panel.label)
+        : evidence(panel, "domain", m.domain);
+      body.push({
+        ...sources[0],
+        assetId: panel.id,
+        evidence: e,
+        text: e.quote,
+        layout: "detail",
+        panelTitle: title,
+        crop: panel.interaction!,
+        focus: undefined,
+        transition: "slide",
+        motion: body.length % 2 ? "pull" : "push",
+        reason: "Verified " + panel.kind + " content after click",
+      });
+      continue;
+    }
     const source = sources[detailIndex % sources.length];
     const a = frames.find((v) => v.id === source.assetId)!;
     if (body.length % 2 === 0 && body.at(-1)?.layout !== "headline") {
@@ -606,9 +633,15 @@ export function direct(m: Manifest, direction?: Direction): Storyboard {
         .sort((a, b) => a.y - b.y),
     ];
     const index = Math.floor(detailIndex / sources.length);
-    const target = targets[index] ?? anchor;
+    const finalControl =
+      body.length === 5 && body.some((s) => s.panelTitle)
+        ? a.regions
+            ?.filter((r) => r.control)
+            .sort((l, r) => l.box.y - r.box.y)[0]?.box
+        : undefined;
+    const target = finalControl ?? targets[index] ?? anchor;
     const scale = [0.94, 0.72, 0.54, 0.84][(index - targets.length + 4) % 4];
-    const exact = index < targets.length;
+    const exact = !!finalControl || index < targets.length;
     const w = exact
         ? Math.min(width, target.width + 12)
         : Math.round(width * scale),

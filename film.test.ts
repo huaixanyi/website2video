@@ -3,7 +3,23 @@ import assert from "node:assert/strict";
 import { fitText } from "./typography";
 import { grid, music } from "./music";
 import { execFileSync } from "node:child_process";
-import { validateDelivery } from "./delivery";
+import { validateDelivery, checkMotion } from "./delivery";
+test("freeze detection ignores progress and noise, allows cumulative motion", () => {
+  const stride = 96 * 54;
+  const frames = Buffer.alloc(240 * stride, 90);
+  for (let i = 0; i < 240; i++) {
+    frames.fill(i, i * stride + stride - 96, (i + 1) * stride);
+    frames.fill(90 + (i % 4), i * stride + 900, i * stride + 2000);
+  }
+  assert.equal(
+    checkMotion(frames.subarray(0, 120 * stride)).longestStaticFrames,
+    120,
+  );
+  assert.throws(() => checkMotion(frames), /Static video/);
+  for (let i = 0; i < 240; i++)
+    frames.fill(i, i * stride + 1000, i * stride + 1400);
+  assert.ok(checkMotion(frames).longestStaticFrames < 30);
+});
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

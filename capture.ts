@@ -6,6 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
 import { analyze, duplicate } from "./quality";
+import { interactions } from "./interactions";
 import { settle, readSource, inspectViewport } from "./page-source";
 
 export async function check(raw: string) {
@@ -50,6 +51,7 @@ type Asset = {
   file: string;
   box: Box;
   anchor: Box;
+  interaction?: Box;
   descriptionBox?: Box;
   regions?: { box: Box; control: boolean }[];
   text: string;
@@ -259,6 +261,36 @@ export async function collect(page: Page, url: string, dir?: string) {
       .filter((a) => a.kind === kind)
       .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)
       .forEach((a, i) => (a.rank = i + 1));
+  }
+  // Static captures are complete before clicks can change page layout.
+  for (const state of await interactions(page).catch(() => [])) {
+    const { kind, label, image, crop } = state;
+    const id = createHash("sha256").update(image).digest("hex").slice(0, 20);
+    if (assets.some((a) => a.id === id)) continue;
+    const file = id + ".jpg";
+    if (target) await writeFile(join(target, file), image);
+    const box = { x: 0, y: 0, width: 1440, height: 900 };
+    assets.push({
+      id,
+      file,
+      kind,
+      box,
+      anchor: crop,
+      interaction: crop,
+      label,
+      text: label,
+      frame: true,
+      paragraphs: [],
+      actions: [],
+      headlines: [],
+      rank: 1,
+    });
+    slides.push({
+      id,
+      text: label,
+      y: 0,
+      src: "data:image/jpeg;base64," + image.toString("base64"),
+    });
   }
   const { color, dark } = palette;
   const shots = slides.map(({ id, text, y }) => ({ id, text, y }));

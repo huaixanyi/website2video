@@ -78,3 +78,9 @@ The default editorial logic uses page text and geometry without a model. Sparse 
 ## Short-page pacing
 
 Node.js previously received one 19-second body shot. Six beat-aligned body shots now share that time, with a four-second cap. Visible DOM bounds provide detail crops and page labels supply kinetic type. No tab clicks are simulated. After reviewing clipped lines in the first render, I switched to scaling entire element crops. The second local run for https://nodejs.org/en (765158cb-c9a2-43ac-9e40-ca1688d87f7b) had eight shots including intro and outro, at most 3.5 seconds each. Reviewed all eight midpoint samples. FFprobe confirmed 720 consecutive timestamps at 30 fps. Chrome played through 24 seconds with audio and reported 9 dropped frames in isolation, 160 during concurrent tests. All 25 tests passed.
+
+## Interactive capture and freeze checks
+
+After static captures, Playwright tries up to six controls and keeps up to three distinct changed regions. ARIA tabs require a selected tab and a visible linked panel. Carousel next buttons use recognized carousel containers. A local fixture covers wraparound and unchanged panels. Unsupported controls fall back to static captures.
+
+Node.js run 50b54d61-cdbc-49fe-881e-540c4e6d02ac displayed three different code panels from 9 to 18 seconds, confirmed on the encoded contact sheet. The longest near-static interval measured 79 frames. Delivery rejects more than 120 near-static frames using a downsampled grayscale comparison excluding the header and progress strip. A five-second cloned-frame sample was rejected. This heuristic may miss color-only changes or count unrelated motion. All 27 tests passed.

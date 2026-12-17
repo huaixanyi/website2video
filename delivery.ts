@@ -45,6 +45,27 @@ export function checkAudio(path: string) {
     throw Error("Invalid audio duration, level or fade");
   return { mean, peak, tail };
 }
+// Compare with the start of each hold, not the previous frame: tiny
+// per-frame camera movements accumulate. Ignore the progress strip.
+export function checkMotion(samples: Buffer) {
+  const stride = 96 * 54;
+  let reference = 0,
+    longest = 0;
+  for (let i = 0; i < samples.length / stride; i++) {
+    let changed = 0;
+    for (let p = 96 * 6; p < stride - 96 * 2; p++) {
+      if (
+        Math.abs(samples[i * stride + p] - samples[reference * stride + p]) > 12
+      )
+        changed++;
+    }
+    if (changed >= 24) reference = i;
+    longest = Math.max(longest, i - reference + 1);
+    if (longest > 120)
+      throw Error("Static video exceeds four seconds at frame " + reference);
+  }
+  return { longestStaticFrames: longest };
+}
 export async function validateDelivery(dir: string, caption: string) {
   const raw = new TextDecoder("utf-8", { fatal: true }).decode(
     readFileSync(dir + "/caption.txt"),
@@ -111,5 +132,10 @@ export async function validateDelivery(dir: string, caption: string) {
     minRange = Math.min(minRange, range);
     if (range < 12) throw Error("Empty frame " + i);
   }
-  return { frames: 720, minRange, audioDb: checkAudio(path) };
+  return {
+    frames: 720,
+    minRange,
+    ...checkMotion(samples),
+    audioDb: checkAudio(path),
+  };
 }

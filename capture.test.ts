@@ -2,9 +2,33 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
 import { collect, CaptureError } from "./capture";
+import { direct } from "./director";
 import { analyze, duplicate, contrast } from "./quality";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
+test("real tab and carousel changes reach the storyboard once, ignoring no-ops and wraparound", async () => {
+  const m = await sample(`<main><h1>Build creative projects</h1>
+ <div role="tablist">
+ <button role="tab" aria-selected="true" aria-controls="pane">First</button>
+ <button role="tab" aria-selected="false" aria-controls="pane" onclick="this.previousElementSibling.setAttribute('aria-selected','false');this.setAttribute('aria-selected','true'); document.getElementById('pane').style.background='gold'">Write Tests</button>
+ <button role="tab" aria-selected="false" aria-controls="pane" onclick="this.setAttribute('aria-selected','true')">No change</button>
+ </div>
+ <div id="pane" style="background:red;height:140px;font-size:50px">Testing tools</div>
+ <div class="carousel" style="background:blue;height:180px"><h2>Cloud storage</h2>
+ <button aria-label="Next slide" onclick="this.parentElement.style.background=this.parentElement.style.background==='blue'?'orange':'blue'">Next</button></div></main>`);
+  const states = m.assets.filter((a) => a.interaction);
+  assert.deepEqual(
+    states.map((a) => a.kind),
+    ["tab", "carousel"],
+  );
+  // setContent runs on about:blank, which has no hostname.
+  const plan = direct({ ...m, domain: "sample.invalid", name: "Sample" });
+  for (const a of states)
+    assert.deepEqual(
+      plan.scenes.find((s) => s.assetId === a.id)?.crop,
+      a.interaction,
+    );
+});
 
 let browser: Browser;
 before(async () => {

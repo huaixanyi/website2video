@@ -112,14 +112,17 @@ export async function prepare(f: Film) {
     const wide = s.layout === "wide",
       w =
         s.layout === "detail"
-          ? Math.min(1420, (800 * s.crop.width) / s.crop.height)
+          ? Math.min(
+              1420,
+              ((s.panelTitle ? 680 : 800) * s.crop.width) / s.crop.height,
+            )
           : wide
             ? 1550
             : 1040;
     const a = s.crop,
       h = (w * a.height) / a.width;
     const x = wide || s.layout === "detail" ? 960 : 1300,
-      y = s.layout === "detail" ? 585 : wide ? 695 : 553;
+      y = s.panelTitle ? 645 : s.layout === "detail" ? 585 : wide ? 695 : 553;
     const target = s.focus;
     const strength = target
       ? Math.max(
@@ -233,6 +236,8 @@ export async function prepare(f: Film) {
       text(f.name, 143, 48, 870, 78, 43, 30);
       text(f.domain, 1060, 48, 758, 78, 32, 26, 1, "right", sans, 400);
       if (s.layout === "detail") {
+        if (s.panelTitle)
+          text(s.text, 110, 139, 1700, 138, 86, 38, reveal, "center");
         picture(s, p, enter);
       } else if (s.layout === "kinetic") {
         c.save();
